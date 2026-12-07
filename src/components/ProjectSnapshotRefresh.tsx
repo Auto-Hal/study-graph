@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import {
   createProjectSnapshotRefreshCoordinator,
+  FOREGROUND_REFRESH_THROTTLE_MS,
   type CoordinatorIntent,
   type CoordinatorProjectId,
   type CoordinatorResult,
@@ -110,12 +111,14 @@ export default function ProjectSnapshotRefreshCoordinator({
     };
 
     requestForeground();
+    const visibleRecheck = window.setInterval(requestForeground, FOREGROUND_REFRESH_THROTTLE_MS);
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") requestForeground();
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       disposed = true;
+      window.clearInterval(visibleRecheck);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [projectId, router]);

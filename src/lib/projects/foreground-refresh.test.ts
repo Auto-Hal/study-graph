@@ -113,3 +113,38 @@ test("all three allowlisted projects dispatch to their existing publisher", asyn
   }
   assert.deepEqual(calls, ["kuzushiji", "western-art-history", "philosophy"]);
 });
+
+test("foreground refresh publishes a newly edited lecture without waiting for snapshot expiry", async () => {
+  const state = renderable();
+  assert.equal(state.kind, "ready");
+  const started = "2026-09-11T23:59:00.000Z";
+  const calls: SnapshotRefreshProjectId[] = [];
+  const result = await runProjectSnapshotRefreshWithDependencies("philosophy", "foreground", {
+    ...dependencies({ ...state, data: { ...state.data, sourceReadStartedAt: started } }, calls),
+    now: () => Date.parse(publishedAt) + MANUAL_REFRESH_MIN_INTERVAL_MS,
+    probeSourceChanges: async (project, since) => {
+      assert.equal(project, "philosophy");
+      assert.equal(since, started);
+      return true;
+    },
+  });
+  assert.equal(result.kind, "refreshed");
+  assert.deepEqual(calls, ["philosophy"]);
+});
+
+test("an unchanged or unavailable lecture probe leaves the last verified publication alone", async () => {
+  for (const probe of [async () => false, async () => { throw new Error("Notion unavailable"); }]) {
+    const calls: SnapshotRefreshProjectId[] = [];
+    await runProjectSnapshotRefreshWithDependencies("philosophy", "foreground", {
+      ...dependencies(renderable(), calls),
+      now: () => Date.parse(publishedAt) + MANUAL_REFRESH_MIN_INTERVAL_MS,
+      probeSourceChanges: probe,
+    });
+    assert.deepEqual(calls, []);
+  }
+  const result = await runProjectSnapshotRefreshWithDependencies("philosophy", "foreground", {
+    ...dependencies(renderable()),
+    probeSourceChanges: async () => { throw new Error("must not call during cooldown"); },
+  });
+  assert.equal(result.kind, "fresh");
+});

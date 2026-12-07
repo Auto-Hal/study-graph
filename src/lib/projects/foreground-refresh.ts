@@ -3,6 +3,7 @@ import "server-only";
 import { syncKuzushijiScopeKnowledgeSnapshot } from "../review/snapshot-sync/kuzushiji.ts";
 import { syncPhilosophySnapshot, syncWesternArtHistorySnapshot } from "../review/snapshot-sync/projects.ts";
 import { loadProjectReadState } from "./read-runtime.ts";
+import { probeProjectSourceChanges } from "./project-source-probe.ts";
 import {
   isSnapshotRefreshProjectId,
   runProjectSnapshotRefreshWithDependencies,
@@ -48,6 +49,7 @@ export async function runProjectSnapshotRefresh(
   return runProjectSnapshotRefreshWithDependencies(projectId, intent, {
     loadState: loadProjectReadState,
     publishers: defaultPublishers,
+    probeSourceChanges: probeProjectSourceChanges,
     ...overrides,
   });
 }

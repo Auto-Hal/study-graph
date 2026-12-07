@@ -33,6 +33,7 @@ type RenderableState = Extract<
 export type SnapshotRefreshDependencies = Readonly<{
   loadState: (projectId: SnapshotRefreshProjectId) => Promise<SnapshotBackedProjectReadState>;
   publishers: Partial<Record<SnapshotRefreshProjectId, () => Promise<unknown>>>;
+  probeSourceChanges?: (projectId: SnapshotRefreshProjectId, since: string) => Promise<boolean>;
   now?: () => number;
   manualCooldownMs?: number;
 }>;
@@ -88,12 +89,21 @@ export async function runProjectSnapshotRefreshWithDependencies(
   }
   if (!state) return { projectId, kind: "unavailable" };
 
-  const decision = decideSnapshotRefresh(
-    state,
-    intent,
-    dependencies.now?.() ?? Date.now(),
-    dependencies.manualCooldownMs ?? MANUAL_REFRESH_MIN_INTERVAL_MS,
-  );
+  const now = dependencies.now?.() ?? Date.now();
+  const cooldown = dependencies.manualCooldownMs ?? MANUAL_REFRESH_MIN_INTERVAL_MS;
+  let decision = decideSnapshotRefresh(state, intent, now, cooldown);
+  if (decision === "fresh" && intent === "foreground" && state.kind === "ready" && dependencies.probeSourceChanges) {
+    // Compare against the start of the last full read, so an edit racing
+    // that read is not missed; only a confirmed change can publish early.
+    const publishedAt = Date.parse(state.data.publishedAt);
+    if (Number.isFinite(publishedAt) && now - publishedAt >= cooldown) {
+      try {
+        if (await dependencies.probeSourceChanges(projectId, state.data.sourceReadStartedAt)) decision = "publish";
+      } catch {
+        return { projectId, kind: "unavailable" };
+      }
+    }
+  }
   if (decision !== "publish") return { projectId, kind: decision };
 
   const publisher = dependencies.publishers[projectId];
