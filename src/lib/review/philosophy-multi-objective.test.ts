@@ -4,6 +4,7 @@ import type { GraphData } from "../graph/types.ts";
 import { gradeExerciseRevision, hashExerciseAttemptRequest, type ExerciseAttemptRequest } from "./exercises/attempt.ts";
 import { philosophyAnaximenes, philosophyThales } from "./exercises/philosophy-arche-additions.ts";
 import { createContentRelease, createContentReleaseManifest, createExerciseRevision, getExerciseRevisionPayload } from "./exercises/revision.ts";
+import { PHILOSOPHY_PYTHAGOREAN_LECTURE_ID, philosophyPythagoreanObjectives } from "./exercises/philosophy-pythagorean.ts";
 import { PHILOSOPHY_ARCHE_LECTURE_ID } from "./exercises/philosophy-anaximander.ts";
 import { hashObjectiveDefinition } from "./objectives.ts";
 import { philosophyObjectiveRegistry, philosophyObjectiveScopeSubjectIds, type PhilosophyObjectiveEntry } from "./philosophy-objective-registry.ts";
@@ -23,13 +24,20 @@ function uuid(index: number) { return `22222222-2222-4222-8222-${String(index).p
 function revisionUuid(index: number) { return `33333333-3333-4333-8333-${String(index).padStart(12, "0")}`; }
 function indexOf(entry: PhilosophyObjectiveEntry) { return philosophyObjectiveRegistry.indexOf(entry) + 1; }
 
-function graph(eligibleIds = philosophyObjectiveScopeSubjectIds): GraphData {
+const originalEntries = philosophyObjectiveRegistry.slice(0, 3);
+const originalSubjectIds = philosophyObjectiveScopeSubjectIds.slice(0, 3);
+
+function graph(eligibleIds: readonly string[] = originalSubjectIds): GraphData {
   return {
     projectId: "philosophy", mode: "notion",
     nodes: philosophyObjectiveRegistry.map((entry) => ({ id: entry.scopeSubjectId, kind: "term" as const,
       label: entry.revisionPayload.front, meta: "", href: null, notionUrl: entry.scopeSubjectUrl })),
-    edges: [], scope: { sourceState: "ready", anchors: [{ id: PHILOSOPHY_ARCHE_LECTURE_ID, completion: "completed",
-      date: null, directRelations: eligibleIds.map((nodeId) => ({ nodeId, kind: "term" as const })) }] },
+    edges: [], scope: { sourceState: "ready", anchors: [
+      { id: PHILOSOPHY_ARCHE_LECTURE_ID, completion: "completed", date: null,
+        directRelations: eligibleIds.filter((id) => originalSubjectIds.includes(id)).map((nodeId) => ({ nodeId, kind: "term" as const })) },
+      { id: PHILOSOPHY_PYTHAGOREAN_LECTURE_ID, completion: "completed", date: null,
+        directRelations: eligibleIds.filter((id) => !originalSubjectIds.includes(id)).map((nodeId) => ({ nodeId, kind: "term" as const })) },
+    ] },
   };
 }
 
@@ -68,7 +76,7 @@ function setup(handler: (name: string, body: Record<string, unknown>) => unknown
 }
 
 test("trusted registry pins order, immutable hashes and text-only Git content", () => {
-  assert.deepEqual(philosophyObjectiveRegistry.map((entry) => entry.exerciseId), [
+  assert.deepEqual(originalEntries.map((entry) => entry.exerciseId), [
     "philosophy.thales.arche-recall", "philosophy.anaximander.arche-recall", "philosophy.anaximenes.arche-recall",
   ]);
   const hashes = [
@@ -76,7 +84,7 @@ test("trusted registry pins order, immutable hashes and text-only Git content", 
     ["e447af0932b075e2b57cc6ce200cfc499ef4f6dd002196ee4ceb9a9bbfc27318", "d16990dd6dc12cbca7187f10e626f520c9bace8572fa94a02c2bad1ce0f1e064", "03b0197db1ca4ce1ef90301035715c412d8cc49f98ef78d438c490276d86652f"],
     ["8890890620cf98838bf698af8fb5cf7bbc3f52a4d54c42e2e40f5234c5233898", "53e994bdad3c2e75b3c4e6f733eb0b89f5f07fe2d591e43eee150377a7376c3a", "2f8b7edbf67b766f877792213c36f5f5fab1ac9d636b617e92f1d4d6272c0b78"],
   ];
-  philosophyObjectiveRegistry.forEach((entry, index) => {
+  originalEntries.forEach((entry, index) => {
     assert.equal(entry.revision.contentHash, hashes[index][0]);
     assert.equal(entry.contentRelease.manifestHash, hashes[index][1]);
     assert.equal(hashObjectiveDefinition(entry.objectiveDefinition), hashes[index][2]);
@@ -101,13 +109,14 @@ test("trusted registry pins order, immutable hashes and text-only Git content", 
 
 test("each registered subject is eligible only through the completed lecture", () => {
   const ready = buildGraphScopeSnapshot("philosophy", graph());
-  for (const id of philosophyObjectiveScopeSubjectIds) assert.equal(ready.decisions[id]?.status, "eligible");
+  for (const id of originalSubjectIds) assert.equal(ready.decisions[id]?.status, "eligible");
   const partial = buildGraphScopeSnapshot("philosophy", graph([philosophyObjectiveScopeSubjectIds[1]]));
   assert.equal(partial.decisions[philosophyObjectiveScopeSubjectIds[0]]?.status, "unknown");
   assert.equal(partial.decisions[philosophyObjectiveScopeSubjectIds[1]]?.status, "eligible");
 });
 
-test("three independent scheduled issuances are ordered and use their own authority", async () => {
+for (const subjectIds of [originalSubjectIds, philosophyPythagoreanObjectives.map((entry) => entry.scopeSubjectId)]) {
+test(`${subjectIds.length} independent scheduled issuances are ordered and use their own authority`, async () => {
   const calls = setup((name, body) => {
     if (name === "study_graph_register_objective_archive") {
       const entry = philosophyObjectiveRegistry.find((candidate) => candidate.exerciseId === body.p_exercise_id)!;
@@ -131,11 +140,12 @@ test("three independent scheduled issuances are ordered and use their own author
     }
     throw new Error(name);
   });
-  const cards = await issuePhilosophyObjectiveCards(buildGraphScopeSnapshot("philosophy", graph()));
-  assert.deepEqual(cards.map((card) => card.id), philosophyObjectiveScopeSubjectIds);
-  assert.equal(calls.filter((call) => call.name === "study_graph_issue_objective_instance_v2").length, 3);
-  assert.equal(calls.filter((call) => call.name === "study_graph_resolve_objective_instance_archive").length, 3);
+  const cards = await issuePhilosophyObjectiveCards(buildGraphScopeSnapshot("philosophy", graph(subjectIds)));
+  assert.deepEqual(cards.map((card) => card.id), subjectIds);
+  assert.equal(calls.filter((call) => call.name === "study_graph_issue_objective_instance_v2").length, subjectIds.length);
+  assert.equal(calls.filter((call) => call.name === "study_graph_resolve_objective_instance_archive").length, subjectIds.length);
 });
+}
 
 test("active reuse displays the returned persisted immutable revision, not the new candidate", async () => {
   const entry = philosophyObjectiveRegistry[0];
@@ -296,10 +306,36 @@ test("each registered Objective grades its persisted revision with its own fresh
         applied: true, reason: "applied", effectiveGrade: "good", stateRevision: 1,
         dueAt: "2030-01-02T00:00:00Z" } }];
     });
-    const result = await submitPhilosophyObjectiveAttempt(request, persisted(entry), async () => { graphReads++; return graph(); });
+    const result = await submitPhilosophyObjectiveAttempt(request, persisted(entry), async () => { graphReads++; return graph([entry.scopeSubjectId]); });
     assert.equal(result.srsApplied, true);
     assert.equal(graphReads, 1);
     assert.deepEqual(calls.map((call) => call.name), ["study_graph_get_kuzushiji_pilot_attempt_receipt",
       "study_graph_resolve_objective_instance_routing", "study_graph_record_objective_attempt_v2"]);
   }
+});
+
+test("lecture 4 adds exactly eight distinct, text-only objectives with trusted source and grading", () => {
+  assert.deepEqual(philosophyObjectiveRegistry.slice(3), philosophyPythagoreanObjectives);
+  assert.equal(philosophyPythagoreanObjectives.length, 8);
+  assert.equal(new Set(philosophyObjectiveRegistry.map((entry) => entry.exerciseId)).size, 11);
+  assert.equal(new Set(philosophyObjectiveScopeSubjectIds).size, 11);
+  const nodes = graph(philosophyObjectiveScopeSubjectIds);
+  const incomplete = buildGraphScopeSnapshot("philosophy", { ...nodes, scope: { sourceState: "ready", anchors:
+    nodes.scope!.anchors.map((anchor) => anchor.id === PHILOSOPHY_PYTHAGOREAN_LECTURE_ID ? { ...anchor, completion: "incomplete" } : anchor) } });
+  for (const entry of philosophyPythagoreanObjectives) {
+    const payload = entry.revisionPayload;
+    assert.equal(incomplete.decisions[entry.scopeSubjectId]?.status, "ineligible");
+    assert.equal(entry.objectiveBinding.revisionContentHash, entry.revision.contentHash);
+    assert.equal(payload.gradingSpec.strategyId, "legacy-text-v1");
+    assert.equal(payload.stimuli.length + payload.visualAssets.length, 0);
+    assert.ok(payload.sources.some((source) => source.url === entry.scopeSubjectUrl));
+    assert.ok(payload.sources.some((source) => source.url.endsWith(PHILOSOPHY_PYTHAGOREAN_LECTURE_ID.replaceAll("-", ""))));
+    for (const answer of payload.answerSpec.acceptedAnswers) {
+      assert.equal(gradeExerciseRevision(payload, answer).isCorrect, true);
+      assert.equal(payload.front.includes(answer), false);
+    }
+    assert.equal(gradeExerciseRevision(payload, "無関係な回答").isCorrect, false);
+  }
+  const tetractys = philosophyPythagoreanObjectives.find((entry) => entry.exerciseId.includes("tetractys"))!;
+  assert.equal(gradeExerciseRevision(tetractys.revisionPayload, " テトラクティス。 ").isCorrect, true);
 });

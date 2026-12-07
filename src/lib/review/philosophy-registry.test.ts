@@ -63,10 +63,11 @@ test("flag ON excludes legacy target, prepends one Objective card, and respects 
 test("three Objective cards precede legacy cards in trusted order and consume the session cap", async () => {
   process.env.STUDY_GRAPH_PHILOSOPHY_PILOT_ISSUANCE_ENABLED = "true";
   const smallProject = { ...project, review: { ...project.review, sessionSize: 4 } };
-  const objectiveCards = philosophyObjectiveScopeSubjectIds.map((id) => ({ ...objectiveCard, id }));
+  const firstThree = philosophyObjectiveScopeSubjectIds.slice(0, 3);
+  const objectiveCards = firstThree.map((id) => ({ ...objectiveCard, id }));
   const result = await loadGraphPractice(smallProject, { loadGraph: source,
     issuePhilosophyCards: async () => objectiveCards });
-  assert.deepEqual(result.cards.slice(0, 3).map((card) => card.id), philosophyObjectiveScopeSubjectIds);
+  assert.deepEqual(result.cards.slice(0, 3).map((card) => card.id), firstThree);
   assert.equal(result.cards.length, 4);
   assert.ok(!philosophyObjectiveScopeSubjectIds.includes(result.cards[3].id));
 });

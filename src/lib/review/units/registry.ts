@@ -60,7 +60,8 @@ const philosophyExplanation = (exerciseId: string, scope: UnitExercise, title: s
   title, prompt, rubric, explanation: "言葉の一致ではなく、必要な要点と重大な誤解を確認して自己評価します。", lectureUrl: phiLecture,
 });
 const phiQuestions: readonly UnitExercise[] = [
-  ...philosophyObjectiveRegistry,
+  // This unit includes only the original three short-answer questions.
+  thales, apeiron, anaximenes,
   philosophyExplanation("philosophy.unit.thales-explanation", thales, "タレスの問い", "タレスの根源説で、「水」という答え以外に重要な点を、1〜3文で説明してください。", {
     modelAnswer: "多様な世界を、自然そのものにある共通の根源から説明しようとした点が重要である。タレスの説は、水をその根源とする試みとして伝えられる。",
     requiredPoints: ["多様なものの共通する根源・原理を探すという問いを述べる。", "自然の内に説明を求める試みとして捉える。"],
