@@ -9,6 +9,7 @@ import {
   PHILOSOPHY_ANAXIMENES_EXERCISE_ID, PHILOSOPHY_ANAXIMENES_SUBJECT_ID,
   PHILOSOPHY_ANAXIMENES_SUBJECT_URL, philosophyThales, philosophyAnaximenes,
 } from "./exercises/philosophy-arche-additions.ts";
+import { philosophyPythagoreanObjectives } from "./exercises/philosophy-pythagorean.ts";
 import type { ExerciseRevision, ExerciseRevisionPayload, ContentRelease } from "./exercises/revision.ts";
 import type { ObjectiveDefinition, ExerciseObjectiveBinding } from "./objectives.ts";
 
@@ -25,7 +26,7 @@ export type PhilosophyObjectiveEntry = Readonly<{
   objectiveBinding: ExerciseObjectiveBinding;
 }>;
 
-/** Order is curriculum authority: Thales, Anaximander, Anaximenes. */
+/** Order is curriculum authority: preserve the original three, then lecture 4. */
 export const philosophyObjectiveRegistry: readonly PhilosophyObjectiveEntry[] = Object.freeze([
   {
     exerciseId: PHILOSOPHY_THALES_EXERCISE_ID, objectiveId: PHILOSOPHY_THALES_EXERCISE_ID,
@@ -48,6 +49,7 @@ export const philosophyObjectiveRegistry: readonly PhilosophyObjectiveEntry[] = 
     contentRelease: philosophyAnaximenes.contentRelease, objectiveDefinition: philosophyAnaximenes.objectiveDefinition,
     objectiveBinding: philosophyAnaximenes.objectiveBinding,
   },
+  ...philosophyPythagoreanObjectives,
 ]);
 
 export function getPhilosophyObjectiveByExerciseId(exerciseId: string): PhilosophyObjectiveEntry | null {
