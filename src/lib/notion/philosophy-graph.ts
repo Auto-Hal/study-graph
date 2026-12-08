@@ -162,7 +162,7 @@ function demoGraph(sourceState: "demo" | "unavailable" = "demo"): GraphData {
   };
 }
 
-export async function getPhilosophyGraph(): Promise<GraphData> {
+export async function getPhilosophyGraph({ logErrors = true } = {}): Promise<GraphData> {
   const token = getNotionToken();
   if (!token) return demoGraph();
 
@@ -374,7 +374,7 @@ export async function getPhilosophyGraph(): Promise<GraphData> {
       edges,
     };
   } catch (error) {
-    console.error("Study Graph: Philosophy Graph sync failed", error);
+    if (logErrors) console.error("Study Graph: Philosophy Graph sync failed", error);
     return demoGraph("unavailable");
   }
 }
