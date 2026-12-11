@@ -36,7 +36,7 @@ export const artMegalithQuestions: readonly UnitExercise[] = [
     lectureUrl: artLecture, additionalSources: artSources,
   }),
   // Reuse the four existing short-answer revisions; their answers and SRS identities do not change.
-  ...westernArtObjectiveRegistry.slice(3),
+  ...westernArtObjectiveRegistry.slice(3, 7),
   build({
     projectId: "western-art-history", exerciseId: "western-art-history.unit.stonehenge-country",
     subjectId: stonehenge, subjectUrl: notion(stonehenge), title: "巨石記念物と場所",
