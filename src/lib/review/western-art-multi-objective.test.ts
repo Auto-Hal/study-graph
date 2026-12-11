@@ -33,7 +33,7 @@ const originalEnv = { ...process.env };
 after(() => { globalThis.fetch = originalFetch; process.env = originalEnv; });
 
 // Keep the Phase 5A-3e regression focused on the four reviewed Lecture 2 entries.
-const westernArtObjectiveRegistry = allWesternArtObjectiveRegistry.slice(-4);
+const westernArtObjectiveRegistry = allWesternArtObjectiveRegistry.slice(3, 7);
 const westernArtObjectiveScopeSubjectIds = westernArtObjectiveRegistry.map((entry) => entry.scopeSubjectId);
 
 function numberOf(entry: WesternArtObjectiveEntry) { return westernArtObjectiveRegistry.indexOf(entry) + 1; }

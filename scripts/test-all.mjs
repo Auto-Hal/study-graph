@@ -19,6 +19,7 @@ const curriculumFiles = new Set([
   "src/lib/review/philosophy-registry.test.ts", "src/lib/review/philosophy-pilot-runtime.test.ts",
   "src/lib/review/philosophy-multi-objective.test.ts", "src/lib/review/western-art-pilot.test.ts",
   "src/lib/review/western-art-multi-objective.test.ts", "src/lib/review/western-art-lecture1.test.ts",
+  "src/lib/review/western-art-lecture4.test.ts",
 ]);
 const groups = [
   [[], files.filter((file) => !adapterFiles.has(file) && !curriculumFiles.has(file))],

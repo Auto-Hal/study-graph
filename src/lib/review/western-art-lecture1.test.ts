@@ -21,8 +21,11 @@ import {
   westernArtCardFromPersisted, westernArtPilotEnabled,
 } from "./western-art-pilot-core.ts";
 import { issueWesternArtObjectiveCard, issueWesternArtObjectiveCards, submitWesternArtObjectiveAttempt } from "./western-art-pilot-runtime.ts";
-import { westernArtObjectiveRegistry, westernArtObjectiveScopeSubjectIds, type WesternArtObjectiveEntry } from "./western-art-objective-registry.ts";
+import { westernArtObjectiveRegistry as allWesternArtObjectiveRegistry, type WesternArtObjectiveEntry } from "./western-art-objective-registry.ts";
 
+// Keep the original seven Lecture 1–2 fixtures; Lecture 4 has its own test.
+const westernArtObjectiveRegistry = allWesternArtObjectiveRegistry.slice(0, 7);
+const westernArtObjectiveScopeSubjectIds = westernArtObjectiveRegistry.map((entry) => entry.scopeSubjectId);
 const learnerId = "11111111-1111-4111-8111-111111111111";
 const attemptId = "44444444-4444-4444-8444-444444444444";
 const newEntries = westernArtObjectiveRegistry.slice(0, 3);
