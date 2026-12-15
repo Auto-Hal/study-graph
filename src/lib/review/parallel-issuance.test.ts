@@ -57,3 +57,15 @@ test("does no preparation for an empty eligible set", async () => {
   assert.deepEqual(await prepareReviewExercises([], async () => { calls++; return "unexpected"; }), []);
   assert.equal(calls, 0);
 });
+
+
+test("capped issuance stops at the number of shown cards and skips not-due entries in order", async () => {
+  const attempted: number[] = [];
+  const result = await prepareReviewExercises(Array.from({ length: 15 }, (_, i) => i), async (entry) => {
+    attempted.push(entry);
+    return entry === 1 ? null : entry;
+  }, 12);
+  assert.deepEqual(result.filter((card) => card !== null), [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual(attempted, Array.from({ length: 13 }, (_, i) => i));
+  assert.deepEqual(await prepareReviewExercises([1], async () => { throw new Error("must not execute"); }, 0), []);
+});

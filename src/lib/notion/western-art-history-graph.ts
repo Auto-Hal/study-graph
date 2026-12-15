@@ -1,6 +1,7 @@
 import { readNotionWithRetry } from "./read-retry";
 import type { GraphData, GraphEdge, GraphNode } from "@/src/lib/graph/types";
 import { nextCursorOrThrow } from "./pagination";
+import { completeLectureRelation } from "./lecture-relation";
 
 const PROJECT_ID = "western-art-history";
 const NOTION_API_VERSION = "2026-03-11";
@@ -23,6 +24,7 @@ type NotionProperty = {
   multi_select?: Array<{ name?: string }>;
   date?: { start?: string | null; end?: string | null } | null;
   relation?: Array<{ id?: string }>;
+  has_more?: boolean;
 };
 
 type NotionPage = {
@@ -296,13 +298,13 @@ export async function getWesternArtHistoryGraph(): Promise<GraphData> {
     }
 
     for (const page of lectures) {
-      for (const id of relations(page.properties["芸術家"])) connect(page.id, id, "lecture-artist", "関連芸術家");
-      for (const id of relations(page.properties["作品"])) connect(page.id, id, "lecture-artwork", "関連作品");
-      for (const id of relations(page.properties["様式・運動"])) connect(page.id, id, "lecture-movement", "関連様式");
-      for (const id of relations(page.properties["用語"])) connect(page.id, id, "lecture-term", "関連用語");
-      for (const id of relations(page.properties["時代"])) connect(page.id, id, "lecture-period", "関連時代");
-      for (const id of relations(page.properties["文化・歴史"])) connect(page.id, id, "lecture-culture", "文化・歴史");
-      for (const id of relations(page.properties["美術館・建築"])) connect(page.id, id, "lecture-museum", "美術館・建築");
+      for (const id of await completeLectureRelation(page, "芸術家", token)) connect(page.id, id, "lecture-artist", "関連芸術家");
+      for (const id of await completeLectureRelation(page, "作品", token)) connect(page.id, id, "lecture-artwork", "関連作品");
+      for (const id of await completeLectureRelation(page, "様式・運動", token)) connect(page.id, id, "lecture-movement", "関連様式");
+      for (const id of await completeLectureRelation(page, "用語", token)) connect(page.id, id, "lecture-term", "関連用語");
+      for (const id of await completeLectureRelation(page, "時代", token)) connect(page.id, id, "lecture-period", "関連時代");
+      for (const id of await completeLectureRelation(page, "文化・歴史", token)) connect(page.id, id, "lecture-culture", "文化・歴史");
+      for (const id of await completeLectureRelation(page, "美術館・建築", token)) connect(page.id, id, "lecture-museum", "美術館・建築");
     }
 
     for (const page of artworks) {
