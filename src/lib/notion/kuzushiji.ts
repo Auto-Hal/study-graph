@@ -1,4 +1,5 @@
 import { readNotionWithRetry } from "./read-retry";
+import { nextCursorOrThrow } from "./pagination";
 const LECTURES_DATA_SOURCE_ID = "1da45577-aa7d-44e1-a304-9e33e5feb9e2";
 const CHARACTERS_DATA_SOURCE_ID = "4a9814ba-7c44-47ec-8c46-e5d558a62085";
 const MISTAKES_DATA_SOURCE_ID = "12c37554-c7fa-424f-9590-f2f756bf284a";
@@ -20,7 +21,7 @@ type NotionPage = {
   properties: Record<string, NotionProperty>;
 };
 
-type NotionQueryResponse = { results?: unknown[] };
+type NotionQueryResponse = { results: unknown[]; has_more: boolean; next_cursor?: string | null };
 
 export type Lecture = {
   id: string;
@@ -79,24 +80,35 @@ function getNotionToken() {
   return process.env.NOTION_TOKEN ?? process.env.StudyGraph_NOTION_TOKEN ?? null;
 }
 
-async function queryDataSource(dataSourceId: string, token: string): Promise<NotionQueryResponse> {
-  const response = await readNotionWithRetry(() => fetch(`https://api.notion.com/v1/data_sources/${dataSourceId}/query`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Notion-Version": NOTION_API_VERSION,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ page_size: 100 }),
-    cache: "no-store",
-  }));
+async function queryDataSource(dataSourceId: string, token: string): Promise<unknown[]> {
+  const results: unknown[] = [];
+  const cursors = new Set<string>();
+  let startCursor: string | null = null;
+  do {
+    const response = await readNotionWithRetry(() => fetch(`https://api.notion.com/v1/data_sources/${dataSourceId}/query`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Notion-Version": NOTION_API_VERSION,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ page_size: 100, ...(startCursor && { start_cursor: startCursor }) }),
+      cache: "no-store",
+    }));
+    if (!response.ok) throw new Error(`Notion Kuzushiji query failed (${response.status})`);
 
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Notion query failed (${response.status}): ${body}`);
-  }
-
-  return (await response.json()) as NotionQueryResponse;
+    const payload = (await response.json()) as Partial<NotionQueryResponse> | null;
+    if (!payload || !Array.isArray(payload.results) || typeof payload.has_more !== "boolean") {
+      throw new Error("Notion Kuzushiji query returned invalid pagination metadata");
+    }
+    results.push(...payload.results);
+    startCursor = nextCursorOrThrow(payload, "Notion Kuzushiji query");
+    if (startCursor) {
+      if (cursors.has(startCursor)) throw new Error("Notion Kuzushiji query repeated a pagination cursor");
+      cursors.add(startCursor);
+    }
+  } while (startCursor);
+  return results;
 }
 
 function text(property?: NotionProperty) {
@@ -203,13 +215,13 @@ export async function getKuzushijiDashboard(): Promise<KuzushijiDashboard> {
   if (!token) return demoData();
 
   try {
-    const [lecturesResponse, charactersResponse, mistakesResponse] = await Promise.all([
+    const [lectureRows, characterRows, mistakeRows] = await Promise.all([
       queryDataSource(LECTURES_DATA_SOURCE_ID, token),
       queryDataSource(CHARACTERS_DATA_SOURCE_ID, token),
       queryDataSource(MISTAKES_DATA_SOURCE_ID, token),
     ]);
 
-    const lectures = asPages(lecturesResponse.results).map((page) => ({
+    const lectures = asPages(lectureRows).map((page) => ({
       id: page.id,
       url: page.url,
       title: text(page.properties["講義名"]),
@@ -222,7 +234,7 @@ export async function getKuzushijiDashboard(): Promise<KuzushijiDashboard> {
     }));
     lectures.sort((a, b) => a.sequence - b.sequence);
 
-    const characters = asPages(charactersResponse.results).map((page) => ({
+    const characters = asPages(characterRows).map((page) => ({
       id: page.id,
       url: page.url,
       glyph: text(page.properties["文字"]),
@@ -235,7 +247,7 @@ export async function getKuzushijiDashboard(): Promise<KuzushijiDashboard> {
       lastReviewedAt: date(page.properties["最終復習日"]),
     }));
 
-    const mistakes = asPages(mistakesResponse.results).map((page) => ({
+    const mistakes = asPages(mistakeRows).map((page) => ({
       id: page.id,
       url: page.url,
       title: text(page.properties["誤読項目"]),
