@@ -1,3 +1,4 @@
+import ProjectUnitLinks from "@/src/components/ProjectUnitLinks";
 import KuzushijiSnapshotDashboard from "@/src/components/KuzushijiSnapshotDashboard";
 
 export const dynamic = "force-dynamic";
@@ -7,5 +8,5 @@ export const dynamic = "force-dynamic";
  * routes retain their existing authorities and are intentionally separate.
  */
 export default function KuzushijiProjectPage() {
-  return <KuzushijiSnapshotDashboard />;
+  return <KuzushijiSnapshotDashboard practice={<ProjectUnitLinks projectId="kuzushiji" />} />;
 }

@@ -50,8 +50,8 @@ test("due and unseen language uses the read-only schedule panel for all subjects
   assert.match(scheduleReader, /objectiveSchedule/);
   assert.match(scheduleReader, /legacy.persistence === "supabase"/);
   assert.match(availability, /復習予定を確認できません/);
-  assert.match(availability, /復習 {state.due}問/);
-  assert.match(availability, /未学習 {state.new}問/);
+  assert.match(availability, /今回：復習 {state.due}問/);
+  assert.match(availability, /＋新規 {state.new}問/);
   assert.doesNotMatch(dashboard, /問が期限です/);
   assert.match(dashboard, /復習候補/);
 });

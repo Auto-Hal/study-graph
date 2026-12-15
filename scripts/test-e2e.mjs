@@ -171,7 +171,7 @@ async function checkEntry(page, project, due, unseen) {
   const entry = page.locator(`[data-review-project="${project.id}"]`);
   await entry.waitFor();
   assert.equal(await entry.getAttribute('data-review-status'), 'ready');
-  assert.equal(await entry.locator('.phase5-review-entry-counts').innerText(), `復習 ${due}問\n未学習 ${unseen}問`);
+  assert.equal(await entry.locator('.phase5-review-entry-counts').textContent(), `今回：復習 ${due}問＋新規 ${unseen}問`);
   return entry;
 }
 async function stopApp() {
@@ -260,17 +260,26 @@ try {
   await startApp(env);
   console.log('PASS isolated app + exact migrations + localhost RPC transport ready');
   if (!draftsOnly) {
-  for (const width of [390, 820]) {
+  for (const width of [320, 390, 820]) {
     const context = await launchContext(path.join(workspace, 'profiles', 'entry-' + width), width);
     try {
       const page = context.pages()[0], before = await learningFingerprint();
       for (const route of ['/', '/review']) {
         await page.goto(appUrl + route);
-        for (const project of projects) await checkEntry(page, project, 0, 1);
+        for (const project of projects) {
+          const entry = await checkEntry(page, project, 0, 1);
+          const start = entry.locator(`a[href="/review/session?project=${project.id}"]`);
+          assert.ok((await start.boundingBox()).height >= 44);
+          assert.equal(await entry.locator(`a[href="/projects/${project.id}"]`).count(), route === '/' ? 0 : 1);
+          if (route === '/') {
+            const lectures = page.getByRole('region', { name: '講義一覧' });
+            assert.equal(await lectures.locator(`a[href="/projects/${project.id}/lectures"]`).count(), 1);
+          }
+        }
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+        await page.screenshot({ path: path.join(workspace, (route === '/' ? 'today-' : 'review-entry-') + width + '.png'), fullPage: true });
         assert.deepEqual(await learningFingerprint(), before, 'Entry must not create archives/instances/answers or update schedules');
       }
-      await page.screenshot({ path: path.join(workspace, 'review-entry-' + width + '.png'), fullPage: true });
       console.log(`PASS entry ${width}px: three equal unseen counts, both routes read-only`);
     } finally { await context.close(); }
   }
@@ -404,6 +413,30 @@ try {
     { id:'art-megaliths-2', project:projects[2], answers:['Stonehenge','メンヒル','ドルメン','クロムレック','トリリトン','England','新石器時代後期','埋葬の跡があり、共同体が儀礼を共有する場所だった可能性もある。観測だけが使い道とは決められない。'] },
     { id:'philosophy-change-2', project:projects[1], answers:['ヘラクリトス','Parmenides','Logos','水は入れ替わるが、流れる道や流れが続くことから同じ川と呼べる。','変わり方にも共通の仕組みがあるので、ばらばらの混乱とは違う。','どちらも世界のあり方を問う。ヘラクレイトスは秩序ある変化を、パルメニデスは本当にあるものの不変を考える。','何もないところからあるものは出てこず、あるものが完全な無にもならないので、真の存在は生成・消滅しない。'] },
   ];
+  if (!draftsOnly) {
+    const context = await launchContext(path.join(workspace, 'profiles', 'subject-navigation'), 320);
+    try {
+      const page = context.pages()[0], before = await learningFingerprint();
+      // Keep automatic snapshot maintenance out of this navigation-only fixture.
+      await context.route('**/api/projects/*/snapshot/refresh', route => route.abort('blockedbyclient'));
+      for (const project of projects) {
+        const root = `/projects/${project.id}`;
+        await page.goto(appUrl + '/');
+        await page.getByRole('region', { name: '講義一覧' }).locator(`a[href="${root}/lectures"]`).click();
+        await page.getByRole('heading', { level: 1, name: '講義', exact: true }).waitFor();
+        assert.equal(new URL(page.url()).pathname, root + '/lectures');
+        await page.goto(appUrl + root);
+        const practice = page.getByRole('region', { name: '単元練習' });
+        await practice.waitFor();
+        const links = await practice.locator('a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
+        assert.deepEqual(links, units.filter(unit => unit.project.id === project.id).map(unit => '/units/' + unit.id));
+        assert.equal(await page.locator('.phase5-workspace-entry').first().getAttribute('href'), root + '/lectures');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      }
+      assert.deepEqual(await learningFingerprint(), before, 'Navigation must not start a review or unit');
+      console.log('PASS lecture indexes and all subject-specific units at 320px');
+    } finally { await context.close(); }
+  }
   async function schedules() {
     return (await pool.query('select to_jsonb(s) as value from private.objective_review_state s order by objective_id')).rows;
   }
@@ -616,8 +649,8 @@ try {
   }
   }
   passed = true;
-  const scenarioCount = draftScenarios + notionScenarios + (draftsOnly ? 0 : 30 + units.length * 6);
-  console.log(`PASS ${scenarioCount} browser scenarios${draftsOnly ? " (unit draft + Notion read focus)" : " (30 common + " + units.length + " units × 6 completion/history/recovery cases + " + draftScenarios + " draft cases + " + notionScenarios + " Notion read cases)"}; no hosted credentials or production database used`);
+  const scenarioCount = draftScenarios + notionScenarios + (draftsOnly ? 0 : 32 + units.length * 6);
+  console.log(`PASS ${scenarioCount} browser scenarios${draftsOnly ? " (unit draft + Notion read focus)" : " (32 common + " + units.length + " units × 6 completion/history/recovery cases + " + draftScenarios + " draft cases + " + notionScenarios + " Notion read cases)"}; no hosted credentials or production database used`);
 } catch (error) {
   console.error(error);
   console.error('Isolated E2E artifacts: ' + workspace);

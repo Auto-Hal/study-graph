@@ -10,6 +10,6 @@ function StartLabel({ label }: { label: string }) {
 }
 
 /** Keep issuance routes out of prefetch; acknowledge a deliberate click immediately. */
-export default function ReviewStartLink({ href, label }: { href: string; label: string }) {
-  return <Link className="phase5-action" href={href} prefetch={false}><StartLabel label={label} /></Link>;
+export default function ReviewStartLink({ href, label, projectTitle }: { href: string; label: string; projectTitle: string }) {
+  return <Link className="phase5-action" href={href} aria-label={`${label}：${projectTitle}`} prefetch={false}><StartLabel label={label} /></Link>;
 }
