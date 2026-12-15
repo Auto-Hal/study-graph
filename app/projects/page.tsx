@@ -10,7 +10,7 @@ export default function ProjectsPage() {
     <main className="phase5-shell">
       <AppHeader />
       <section className="phase5-page-heading">
-        <div><p className="phase5-eyebrow">学習</p><h1 className="phase5-page-title">学ぶ</h1><p className="phase5-context">学習中のプロジェクトと現在位置</p></div>
+        <div><p className="phase5-eyebrow">学習</p><h1 className="phase5-page-title">学ぶ</h1><p className="phase5-context">科目ごとに講義や知識を見返したり、単元を選んで練習できます。</p></div>
       </section>
       <section className="phase5-project-grid" aria-label="学習プロジェクト">
         {studyProjects.map((project) => {

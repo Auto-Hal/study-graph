@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import AppHeader from "./AppHeader";
 import PrimaryNav from "./PrimaryNav";
 import ObjectiveStateMirrorSync from "./ObjectiveStateMirrorSync";
@@ -47,7 +47,7 @@ async function fetchCurrentSnapshot(): Promise<{ kind: "snapshot"; snapshot: Sco
   }
 }
 
-export default function KuzushijiSnapshotDashboard() {
+export default function KuzushijiSnapshotDashboard({ practice }: { practice: ReactNode }) {
   const [state, setState] = useState<PageState>({ kind: "loading" });
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -128,12 +128,12 @@ export default function KuzushijiSnapshotDashboard() {
   }, [loadCurrent]);
 
   if (state.kind === "ready") {
-    return <DashboardView dashboard={state.dashboard} cached={state.cached} snapshotState="ready" syncing={syncing} syncError={syncError} onSync={manualSync} onRefreshComplete={loadCurrent} />;
+    return <DashboardView practice={practice} dashboard={state.dashboard} cached={state.cached} snapshotState="ready" syncing={syncing} syncError={syncError} onSync={manualSync} onRefreshComplete={loadCurrent} />;
   }
-  return <DashboardView dashboard={null} snapshotState={state.kind} syncing={syncing} syncError={syncError} onSync={manualSync} onRefreshComplete={loadCurrent} />;
+  return <DashboardView practice={practice} dashboard={null} snapshotState={state.kind} syncing={syncing} syncError={syncError} onSync={manualSync} onRefreshComplete={loadCurrent} />;
 }
 
-function DashboardView({ dashboard, cached, snapshotState, syncing, syncError, onSync, onRefreshComplete }: { dashboard: SnapshotDashboard | null; cached?: boolean; snapshotState: SnapshotState; syncing: boolean; syncError: string | null; onSync: () => Promise<void>; onRefreshComplete: () => Promise<void> }) {
+function DashboardView({ practice, dashboard, cached, snapshotState, syncing, syncError, onSync, onRefreshComplete }: { practice: ReactNode; dashboard: SnapshotDashboard | null; cached?: boolean; snapshotState: SnapshotState; syncing: boolean; syncError: string | null; onSync: () => Promise<void>; onRefreshComplete: () => Promise<void> }) {
   const completedLectures = dashboard?.lectures.filter((lecture) => lecture.status === "完了").length ?? 0;
   const weakCharacters = dashboard?.characters.filter((character) => character.mastery !== "即読").length ?? 0;
   const openMistakes = dashboard?.mistakes.filter((mistake) => !mistake.resolved).length ?? 0;
@@ -155,9 +155,8 @@ function DashboardView({ dashboard, cached, snapshotState, syncing, syncError, o
       <section className="phase5-workspace-section" aria-labelledby="kuzushiji-learning-title">
         <div className="phase5-section-heading"><h2 id="kuzushiji-learning-title">学習</h2></div>
         <div className="phase5-workspace-links">
-          <Link className="phase5-workspace-entry" href="/units/kuzushiji-kana-1" prefetch={false}><span className="phase5-workspace-entry-main"><strong>単元練習</strong><span>あ・い・うを字形から読む · 6問</span></span><span className="phase5-workspace-entry-arrow" aria-hidden="true">→</span></Link>
           <Link className="phase5-workspace-entry" href="/projects/kuzushiji/lectures">
-            <span className="phase5-workspace-entry-main"><strong>講義</strong><span>講義を見る</span></span>
+            <span className="phase5-workspace-entry-main"><strong>講義</strong><span>講義一覧を見る</span></span>
             <span className="phase5-workspace-entry-arrow" aria-hidden="true">→</span>
           </Link>
         </div>
@@ -172,6 +171,8 @@ function DashboardView({ dashboard, cached, snapshotState, syncing, syncError, o
           <Link className="phase5-workspace-entry" href="/projects/kuzushiji/expressions"><span className="phase5-workspace-entry-main"><strong>頻出表現</strong><span>表現のつながりを確認する</span></span><span className="phase5-workspace-entry-arrow" aria-hidden="true">→</span></Link>
         </div>
       </section>
+
+      {practice}
 
       <details className="phase5-workspace-section phase5-workspace-graph">
         <summary className="phase5-workspace-graph-summary"><span className="phase5-workspace-graph-summary-main"><strong>知識のつながり</strong><small>文字・講義・資料の関係を見る</small></span><span className="phase5-workspace-graph-toggle" aria-hidden="true">＋</span></summary>
