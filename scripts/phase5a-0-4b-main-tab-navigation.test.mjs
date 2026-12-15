@@ -10,6 +10,7 @@ const home = read("app/page.tsx");
 const review = read("app/review/page.tsx");
 const availability = read("src/components/ReviewAvailability.tsx");
 const reader = read("src/lib/review/availability.ts");
+const queuePlan = read("src/lib/review/graph-review-queue.ts");
 const progress = read("app/projects/kuzushiji/progress/page.tsx");
 const schedule = read("src/lib/supabase/review.ts");
 const registry = read("src/lib/review/registry.ts");
@@ -28,7 +29,10 @@ test("Home and Review stream independent equal-subject schedule entries", () => 
   assert.match(availability, /getActiveStudyProjects[(][)][.]map/);
   assert.match(availability, /Suspense/);
   assert.match(reader, /kuzushijiVisualCandidates/);
-  assert.match(reader, /graphLegacyCandidates/);
+  assert.match(reader, /planGraphReviewQueue/);
+  assert.match(registry, /planGraphReviewQueue/);
+  assert.match(queuePlan, /graphLegacyCandidates/);
+  assert.doesNotMatch(queuePlan, /fetch\(|issueWesternArtObjectiveCards|issuePhilosophyObjectiveCards|getReviewStates|recordReviewAttempt/);
 });
 
 test("entry observations remain separate from the issuer and legacy schedule", () => {

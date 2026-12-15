@@ -10,15 +10,14 @@ import { philosophyObjectiveRegistry, type PhilosophyObjectiveEntry } from "./ph
 import { issueObjectiveInstanceV2, newObjectiveIssuanceVersion, submitObjectiveAttemptV2 } from "./objective-runtime.ts";
 import { ObjectiveRuntimeError, type ObjectiveInstanceRouting } from "./objective-runtime-core.ts";
 import { createPhilosophyPresentation, decodePhilosophyInstance, hashPhilosophyPresentation, philosophyCardFromPersisted, philosophyPilotEnabled } from "./philosophy-pilot-core.ts";
-import { buildGraphScopeSnapshot, type ScopeSnapshot } from "./scope.ts";
+import { buildGraphScopeSnapshot, isGraphObjectiveInScope, type ScopeSnapshot } from "./scope.ts";
 
 export function isPhilosophyPilotIssuanceEnabled(): boolean {
   return philosophyPilotEnabled(process.env.STUDY_GRAPH_PHILOSOPHY_PILOT_ISSUANCE_ENABLED);
 }
 
 function scopeEligible(scope: ScopeSnapshot, entry: PhilosophyObjectiveEntry): boolean {
-  return scope.projectId === "philosophy" && scope.sourceState === "ready"
-    && scope.decisions[entry.scopeSubjectId]?.status === "eligible";
+  return isGraphObjectiveInScope(scope, "philosophy", entry.scopeSubjectId);
 }
 
 /** Scheduled issuance is always decided by the DB under the Objective lock. */

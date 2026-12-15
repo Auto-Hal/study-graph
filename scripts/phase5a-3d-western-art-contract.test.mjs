@@ -3,16 +3,18 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const queuePlan = read("src/lib/review/graph-review-queue.ts");
 const registry = read("src/lib/review/registry.ts");
 const dispatch = read("src/lib/review/pilot-attempt-dispatch.ts");
 const runtime = read("src/lib/review/western-art-pilot-runtime.ts");
 const content = read("src/lib/review/exercises/western-art-cromlech.ts");
 
 test("Art Objective authority is selected before legacy scheduling", () => {
-  assert.ok(registry.indexOf("const excludedIds =") < registry.indexOf("const legacyCards = graphLegacyCandidates"));
+  assert.ok(queuePlan.indexOf("const excludedIds =") < queuePlan.indexOf("const legacyCards = graphLegacyCandidates"));
   assert.match(registry, /\.\.\.philosophyCards, \.\.\.legacyCards/);
   assert.match(registry, /\.\.\.westernArtCards, \.\.\.legacyCards/);
-  assert.match(registry, /\.slice\(0, project\.review\.sessionSize\)/);
+  assert.match(registry, /\.slice\(0, plan\.sessionSize\)/);
+  assert.match(queuePlan, /const sessionSize = project\.review\.sessionSize/);
   assert.match(runtime, /objective_not_due|issueObjectiveInstanceV2/);
   assert.match(content, /acceptedAnswers: \["クロムレック"\]/);
 });

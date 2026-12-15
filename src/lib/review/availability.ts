@@ -7,15 +7,14 @@ import { getPilotRuntimeConfig, getObjectiveReviewSchedule } from "@/src/lib/sup
 import { loadReviewScheduleState } from "@/src/lib/supabase/review";
 import { buildGraphScopeSnapshot, buildKuzushijiScopeSnapshot } from "./scope";
 import { loadReviewGraphPracticeSource } from "./graph-practice-source";
-import { kuzushijiVisualCandidates, graphLegacyCandidates } from "./candidates";
-import { philosophyObjectiveRegistry, philosophyObjectiveScopeSubjectIds } from "./philosophy-objective-registry";
-import { westernArtObjectiveRegistry, westernArtObjectiveScopeSubjectIds } from "./western-art-objective-registry";
+import { kuzushijiVisualCandidates } from "./candidates";
+import { planGraphReviewQueue } from "./graph-review-queue";
 import { KUZUSHIJI_PILOT_OBJECTIVE_ID, KUZUSHIJI_PILOT_SRS_EPOCH } from "./exercises/kuzushiji-objective";
 import { isPilotIssuanceEnabled } from "./pilot-operations";
 import { isPhilosophyPilotIssuanceEnabled } from "./philosophy-pilot-runtime";
 import { isWesternArtPilotIssuanceEnabled } from "./western-art-pilot-runtime";
 import { newObjectiveIssuanceVersion } from "./objective-runtime";
-import { summarizeReviewAvailability, unavailableReviewAvailability, type ReviewCandidate, type ReviewAvailability } from "./availability-core";
+import { summarizeReviewAvailability, unavailableReviewAvailability, type ReviewAvailability } from "./availability-core";
 
 // Deduplicate within one rendered page only; never cache a schedule across requests.
 const objectiveSchedule = cache(async () => {
@@ -53,17 +52,12 @@ export async function loadReviewAvailability(project: StudyProjectDefinition): P
     ]);
     const scope = buildGraphScopeSnapshot(project.id as "philosophy" | "western-art-history", graph);
     if (graph.mode !== "notion" || scope.sourceState !== "ready") return unavailableReviewAvailability();
-    const registry = philosophy ? philosophyObjectiveRegistry : westernArtObjectiveRegistry;
-    const eligible = registry.filter((entry) => scope.decisions[entry.scopeSubjectId]?.status === "eligible");
-    const objectives: ReviewCandidate[] = subjectOn && v2
-      ? eligible.map((entry) => ({ kind: "objective", id: entry.objectiveId, epoch: entry.srsEpoch })) : [];
     const now = Date.now();
-    const cards = graphLegacyCandidates({ project, graph, scope,
-      excludedIds: subjectOn ? philosophy ? philosophyObjectiveScopeSubjectIds : westernArtObjectiveScopeSubjectIds : [],
-      states: legacy.states, persisted: legacy.persistence === "supabase" });
-    return summarizeReviewAvailability({ projectId: project.id, objectives,
-      legacy: cards.map(({ card, state }) => ({ candidate: { kind: "legacy", id: card.id }, dueAt: state?.due_at ?? null })),
-      objectiveStates, legacyReady: legacy.persistence === "supabase", sessionSize: project.review.sessionSize,
-      pausedObjectives: subjectOn && !v2 && eligible.length > 0, now });
+    const plan = planGraphReviewQueue({ project, graph, scope, subjectOn, now,
+      states: legacy.states, legacyReady: legacy.persistence === "supabase" });
+    return summarizeReviewAvailability({ projectId: project.id,
+      objectives: v2 ? plan.objectiveCandidates : [], legacy: plan.legacyObservations,
+      objectiveStates, legacyReady: legacy.persistence === "supabase", sessionSize: plan.sessionSize,
+      pausedObjectives: !v2 && plan.objectiveCandidates.length > 0, now });
   } catch { return unavailableReviewAvailability(); }
 }

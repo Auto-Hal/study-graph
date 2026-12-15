@@ -8,16 +8,15 @@ import { createKuzushijiPilotReviewCard } from "@/src/lib/review/exercises/kuzus
 import { isPilotIssuanceEnabled } from "@/src/lib/review/pilot-operations";
 import { isKuzushijiPilotDefinition, issueKuzushijiPilotReview } from "@/src/lib/review/pilot-runtime";
 import { ObjectiveRuntimeError } from "@/src/lib/review/objective-runtime-core";
-import { philosophyObjectiveScopeSubjectIds } from "@/src/lib/review/philosophy-objective-registry";
 import { isPhilosophyPilotIssuanceEnabled, issuePhilosophyObjectiveCards } from "@/src/lib/review/philosophy-pilot-runtime";
-import { westernArtObjectiveScopeSubjectIds } from "@/src/lib/review/western-art-objective-registry";
 import { isWesternArtPilotIssuanceEnabled, issueWesternArtObjectiveCards } from "@/src/lib/review/western-art-pilot-runtime";
 import { buildGraphScopeSnapshot, buildKuzushijiScopeSnapshot } from "@/src/lib/review/scope";
 import type { ReviewCard, ReviewPersistenceMode, ReviewSessionContext } from "@/src/lib/review/types";
 import { getReviewStates, isReviewPersistenceConfigured, type ReviewState } from "@/src/lib/supabase/review";
 import { getKuzushijiPilotObjectiveState, getPilotRuntimeConfig } from "@/src/lib/supabase/pilot";
 import { loadReviewGraphPracticeSource } from "./graph-practice-source";
-import { kuzushijiVisualCandidates, graphLegacyCandidates } from "./candidates";
+import { kuzushijiVisualCandidates } from "./candidates";
+import { planGraphReviewQueue } from "./graph-review-queue";
 
 export type ReviewProjectPayload = {
   project: StudyProjectDefinition;
@@ -133,9 +132,6 @@ export async function loadGraphPractice(
   const scope = buildGraphScopeSnapshot(project.id as "philosophy" | "western-art-history", graph);
   const philosophyPilotOn = project.id === "philosophy" && isPhilosophyPilotIssuanceEnabled();
   const westernArtPilotOn = project.id === "western-art-history" && isWesternArtPilotIssuanceEnabled();
-  // Selected Objective subjects never return to the legacy queue.
-  const excludedIds = philosophyPilotOn ? philosophyObjectiveScopeSubjectIds
-    : westernArtPilotOn ? westernArtObjectiveScopeSubjectIds : [];
   let persistence: ReviewPersistenceMode = "fallback";
   let states: ReviewState[] = [];
 
@@ -148,16 +144,13 @@ export async function loadGraphPractice(
     }
   }
 
-  const now = Date.now();
-  const legacyCards = graphLegacyCandidates({ project, graph, scope, excludedIds,
-    states, persisted: persistence === "supabase" })
-    .filter(({ state }) => !state || Date.parse(state.due_at) <= now)
-    .map(({ card }) => card)
-    .slice(0, project.review.sessionSize);
+  const plan = planGraphReviewQueue({ project, graph, scope, states, legacyReady: persistence === "supabase",
+    subjectOn: philosophyPilotOn || westernArtPilotOn, now: Date.now() });
+  const legacyCards = plan.legacyCardsForSession;
   let philosophyCards: ReviewCard[] = [];
-  if (philosophyPilotOn && graph.mode === "notion" && scope.sourceState === "ready") {
+  if (philosophyPilotOn && plan.canIssueObjective) {
     try {
-      philosophyCards = await (dependencies.issuePhilosophyCards ?? issuePhilosophyObjectiveCards)(scope, project.review.sessionSize);
+      philosophyCards = await (dependencies.issuePhilosophyCards ?? issuePhilosophyObjectiveCards)(scope, plan.sessionSize);
     } catch (error) {
       console.warn("Study Graph: Philosophy Objective issuance unavailable", {
         code: "philosophy_pilot_unavailable",
@@ -165,9 +158,9 @@ export async function loadGraphPractice(
     }
   }
   let westernArtCards: ReviewCard[] = [];
-  if (westernArtPilotOn && graph.mode === "notion" && scope.sourceState === "ready") {
+  if (westernArtPilotOn && plan.canIssueObjective) {
     try {
-      westernArtCards = await (dependencies.issueWesternArtCards ?? issueWesternArtObjectiveCards)(scope, project.review.sessionSize);
+      westernArtCards = await (dependencies.issueWesternArtCards ?? issueWesternArtObjectiveCards)(scope, plan.sessionSize);
     } catch (error) {
       if (!(error instanceof ObjectiveRuntimeError && error.code === "objective_not_due")) {
         console.warn("Study Graph: Western Art Objective issuance unavailable", {
@@ -180,7 +173,7 @@ export async function loadGraphPractice(
     project.id === "philosophy"
       ? [...philosophyCards, ...legacyCards]
       : [...westernArtCards, ...legacyCards]
-  ).slice(0, project.review.sessionSize);
+  ).slice(0, plan.sessionSize);
   const objectiveCardCount =
     project.id === "philosophy" ? philosophyCards.length : westernArtCards.length;
   return {

@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const queuePlan = read("src/lib/review/graph-review-queue.ts");
 const registry = read("src/lib/review/registry.ts");
 const philosophy = read("src/lib/review/philosophy-pilot-runtime.ts");
 const attemptRoute = read("app/api/review/pilot/attempt/route.ts");
@@ -12,9 +13,10 @@ const session = read("src/components/ReviewSession.tsx");
 test("Philosophy activation is a separate exact-true server flag; legacy target is excluded before selection", () => {
   assert.match(philosophy, /STUDY_GRAPH_PHILOSOPHY_PILOT_ISSUANCE_ENABLED/);
   assert.match(philosophy, /newObjectiveIssuanceVersion\(\) !== "v2"/);
-  assert.ok(registry.indexOf("const excludedIds =") < registry.indexOf("const legacyCards = graphLegacyCandidates"));
+  assert.ok(queuePlan.indexOf("const excludedIds =") < queuePlan.indexOf("const legacyCards = graphLegacyCandidates"));
   assert.match(philosophy, /objective_not_due/);
-  assert.match(registry, /\.slice\(0, project\.review\.sessionSize\)/);
+  assert.match(registry, /\.slice\(0, plan\.sessionSize\)/);
+  assert.match(queuePlan, /const sessionSize = project\.review\.sessionSize/);
   assert.match(read(".env.example"), /^STUDY_GRAPH_PHILOSOPHY_PILOT_ISSUANCE_ENABLED=$/m);
   assert.doesNotMatch(read(".env.example"), /STUDY_GRAPH_PHILOSOPHY_PILOT_ISSUANCE_ENABLED=true/);
 });
