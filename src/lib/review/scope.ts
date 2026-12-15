@@ -186,3 +186,9 @@ export function eligibleNodeIds(snapshot: ScopeSnapshot) {
       .map(([nodeId]) => nodeId),
   );
 }
+
+/** Read-only eligibility predicate used by planning and by the fresh issuer. */
+export function isGraphObjectiveInScope(scope: ScopeSnapshot, projectId: string, subjectId: string): boolean {
+  return scope.projectId === projectId && scope.sourceState === "ready"
+    && scope.decisions[subjectId]?.status === "eligible";
+}

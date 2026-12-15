@@ -8,7 +8,7 @@ import { getObjectiveRuntimeConfig } from "../supabase/objective-runtime.ts";
 import { gradeExerciseRevision, type ExerciseAttemptRequest } from "./exercises/attempt.ts";
 import { issueObjectiveInstanceV2, newObjectiveIssuanceVersion, submitObjectiveAttemptV2 } from "./objective-runtime.ts";
 import { ObjectiveRuntimeError, type ObjectiveInstanceRouting } from "./objective-runtime-core.ts";
-import { buildGraphScopeSnapshot, type ScopeSnapshot } from "./scope.ts";
+import { buildGraphScopeSnapshot, isGraphObjectiveInScope, type ScopeSnapshot } from "./scope.ts";
 import { westernArtObjective, westernArtObjectiveRegistry, type WesternArtObjectiveEntry } from "./western-art-objective-registry.ts";
 import {
   createWesternArtPresentation,
@@ -23,8 +23,7 @@ export function isWesternArtPilotIssuanceEnabled(): boolean {
 }
 
 function scopeEligible(scope: ScopeSnapshot, entry: WesternArtObjectiveEntry): boolean {
-  return scope.projectId === "western-art-history" && scope.sourceState === "ready"
-    && scope.decisions[entry.scopeSubjectId]?.status === "eligible";
+  return isGraphObjectiveInScope(scope, "western-art-history", entry.scopeSubjectId);
 }
 
 export async function issueWesternArtObjectiveCard(
