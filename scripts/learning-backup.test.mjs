@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { backupTables } from './backups/tables.mjs';
-import { captureSql, packCapture, validateBackup } from './backups/core.mjs';
+import { backupVersion, captureSql, packCapture, validateBackup } from './backups/core.mjs';
 import { isolatedAdmin } from './backups/restore.mjs';
 
-const empty = () => ({format:'study-graph-learning-backup',version:1,capturedAt:'2026-10-07T00:00:00.000000Z',serverVersion:'17',
+const empty = () => ({format:'study-graph-learning-backup',version:backupVersion,capturedAt:'2026-10-07T00:00:00.000000Z',serverVersion:'17',
   layout:Object.fromEntries(backupTables.map(({name,columns})=>[name,columns])),
   tables:Object.fromEntries(backupTables.map(({name})=>[name,[]]))});
 

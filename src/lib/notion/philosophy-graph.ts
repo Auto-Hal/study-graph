@@ -1,6 +1,7 @@
 import { readNotionWithRetry } from "./read-retry";
 import type { GraphData, GraphEdge, GraphNode } from "@/src/lib/graph/types";
 import { nextCursorOrThrow } from "./pagination";
+import { completeLectureRelation } from "./lecture-relation";
 
 const PROJECT_ID = "philosophy";
 const NOTION_API_VERSION = "2026-03-11";
@@ -25,6 +26,7 @@ type NotionProperty = {
   checkbox?: boolean;
   date?: { start?: string | null; end?: string | null } | null;
   relation?: Array<{ id?: string }>;
+  has_more?: boolean;
 };
 
 type NotionPage = {
@@ -317,12 +319,12 @@ export async function getPhilosophyGraph(): Promise<GraphData> {
     }
 
     for (const page of lectures) {
-      for (const id of relations(page.properties["哲学者辞典"])) connect(page.id, id, "lecture-philosopher", "哲学者");
-      for (const id of relations(page.properties["📚 用語辞典"])) connect(page.id, id, "lecture-term", "用語");
-      for (const id of relations(page.properties["哲学的問題"])) connect(page.id, id, "lecture-problem", "哲学的問題");
-      for (const id of relations(page.properties["📜 原典・著作"])) connect(page.id, id, "lecture-work", "原典・著作");
-      for (const id of relations(page.properties["文化"])) connect(page.id, id, "lecture-culture", "文化");
-      for (const id of relations(page.properties["時代"])) connect(page.id, id, "lecture-period", "時代");
+      for (const id of await completeLectureRelation(page, "哲学者辞典", token)) connect(page.id, id, "lecture-philosopher", "哲学者");
+      for (const id of await completeLectureRelation(page, "📚 用語辞典", token)) connect(page.id, id, "lecture-term", "用語");
+      for (const id of await completeLectureRelation(page, "哲学的問題", token)) connect(page.id, id, "lecture-problem", "哲学的問題");
+      for (const id of await completeLectureRelation(page, "📜 原典・著作", token)) connect(page.id, id, "lecture-work", "原典・著作");
+      for (const id of await completeLectureRelation(page, "文化", token)) connect(page.id, id, "lecture-culture", "文化");
+      for (const id of await completeLectureRelation(page, "時代", token)) connect(page.id, id, "lecture-period", "時代");
     }
 
     for (const page of philosophers) {

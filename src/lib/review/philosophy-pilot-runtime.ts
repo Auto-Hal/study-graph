@@ -63,7 +63,7 @@ export async function issuePhilosophyObjectiveCard(scope: ScopeSnapshot, entry: 
 }
 
 /** An independent failure or not-due result never suppresses another eligible Objective. */
-export async function issuePhilosophyObjectiveCards(scope: ScopeSnapshot) {
+export async function issuePhilosophyObjectiveCards(scope: ScopeSnapshot, sessionSize?: number) {
   const cards = await prepareReviewExercises(philosophyObjectiveRegistry.filter((entry) => scopeEligible(scope, entry)), async (entry) => {
     try {
       return await issuePhilosophyObjectiveCard(scope, entry);
@@ -76,7 +76,7 @@ export async function issuePhilosophyObjectiveCards(scope: ScopeSnapshot) {
       }
     }
     return null;
-  });
+  }, sessionSize);
   return cards.filter((card) => card !== null);
 }
 

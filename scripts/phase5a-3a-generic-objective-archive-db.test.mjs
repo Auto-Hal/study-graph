@@ -135,7 +135,7 @@ function issueCall() {
 }
 
 const files = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((file) => file.endsWith(".sql")).sort();
-assert.equal(files.length, 24);
+assert.equal(files.length, 25);
 assert.equal(files[20], "20260922100000_phase_5a_3a_generic_objective_archive.sql");
 const historicalFiles = files.slice(0, 20);
 assert.equal(historicalFiles.length, 20);

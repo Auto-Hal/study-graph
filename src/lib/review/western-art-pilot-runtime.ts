@@ -73,7 +73,7 @@ export async function issueWesternArtObjectiveCard(
 }
 
 /** A failure or not-due result for one Objective cannot suppress another. */
-export async function issueWesternArtObjectiveCards(scope: ScopeSnapshot) {
+export async function issueWesternArtObjectiveCards(scope: ScopeSnapshot, sessionSize?: number) {
   const cards = await prepareReviewExercises(westernArtObjectiveRegistry.filter((entry) => scopeEligible(scope, entry)), async (entry) => {
     try {
       return await issueWesternArtObjectiveCard(scope, entry);
@@ -86,7 +86,7 @@ export async function issueWesternArtObjectiveCards(scope: ScopeSnapshot) {
       }
     }
     return null;
-  });
+  }, sessionSize);
   return cards.filter((card) => card !== null);
 }
 

@@ -6,7 +6,7 @@ const migrationDirectory = new URL("../supabase/migrations/", import.meta.url);
 const allFiles = readdirSync(migrationDirectory).filter((file) => file.endsWith(".sql")).sort();
 const fixFile = "20260921100000_fix_pilot_archive_conflict_target.sql";
 const genericArchiveFile = "20260922100000_phase_5a_3a_generic_objective_archive.sql";
-assert.equal(allFiles.length, 24);
+assert.equal(allFiles.length, 25);
 assert.equal(allFiles[20], genericArchiveFile);
 assert.equal(allFiles[19], fixFile);
 const files = allFiles.slice(0, 20);

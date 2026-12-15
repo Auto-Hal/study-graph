@@ -7,7 +7,7 @@ const files = readdirSync(migrationDirectory).filter((file) => file.endsWith(".s
 const migration21 = "20260922100000_phase_5a_3a_generic_objective_archive.sql";
 const reviewedBase = "18fe2f6a3f95827e7bf6f5a80b82fc0d127dd65a";
 
-assert.equal(files.length, 24, "22 historical migrations plus two read-only schedule/history migrations");
+assert.equal(files.length, 25, "24 historical migrations plus one additive legacy retry receipt migration");
 assert.equal(files[20], migration21);
 const historicalFiles = files.slice(0, 20);
 const canReadAllAt = (ref) => historicalFiles.every((file) =>

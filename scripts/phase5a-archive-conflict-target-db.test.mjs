@@ -205,7 +205,7 @@ try {
   const migration21 = "20260922100000_phase_5a_3a_generic_objective_archive.sql";
   assert.equal(files[19], migration20);
   assert.equal(files[20], migration21);
-  assert.equal(files.length, 24);
+  assert.equal(files.length, 25);
   const firstNineteen = files.slice(0, 19);
   assert.equal(firstNineteen.length, 19);
   for (const file of firstNineteen) {

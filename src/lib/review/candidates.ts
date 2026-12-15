@@ -9,15 +9,23 @@ import type { ScopeSnapshot } from "./scope";
 import { eligibleNodeIds } from "./scope";
 import { createDomainExercise } from "./domain-exercises";
 import { createKuzushijiPilotReviewCard } from "./exercises/kuzushiji-adapter";
+import { KUZUSHIJI_PILOT_SCOPE_SUBJECT_ID } from "./exercises/kuzushiji-pilot.ts";
 
 /** Shared by the read-only entry and the session; no archive/instance creation. */
 export function kuzushijiVisualCandidates(project: StudyProjectDefinition, data: KuzushijiDashboard, scope: ScopeSnapshot): ReviewItem[] {
-  return data.reviewQueue.filter((item) => {
-    if (item.kind !== "character") return false;
-    const character = data.characters.find((candidate) => candidate.id === item.id);
-    return Boolean(character && scope.decisions[character.id]?.status === "eligible"
-      && createKuzushijiPilotReviewCard(project, character, item));
-  });
+  // The display queue is capped and prioritizes reading mistakes. It does not
+  // authorize (or suppress) this scheduled Objective. Use the same fixed
+  // curriculum subject as offline issuance, not another character read あ.
+  if (data.mode !== "notion" || scope.projectId !== project.id || scope.sourceState !== "ready") return [];
+  const character = data.characters.find(({ id }) => id === KUZUSHIJI_PILOT_SCOPE_SUBJECT_ID);
+  if (!character || scope.decisions[character.id]?.status !== "eligible") return [];
+  const item: ReviewItem = {
+    id: character.id,
+    kind: "character",
+    label: character.glyph || character.reading || "文字",
+    reason: [character.mastery, character.importance ? `重要度${character.importance}` : ""].filter(Boolean).join("・"),
+  };
+  return createKuzushijiPilotReviewCard(project, character, item) ? [item] : [];
 }
 
 export function graphLegacyCandidates(input: {

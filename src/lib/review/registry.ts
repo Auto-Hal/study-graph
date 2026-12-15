@@ -157,7 +157,7 @@ export async function loadGraphPractice(
   let philosophyCards: ReviewCard[] = [];
   if (philosophyPilotOn && graph.mode === "notion" && scope.sourceState === "ready") {
     try {
-      philosophyCards = await (dependencies.issuePhilosophyCards ?? issuePhilosophyObjectiveCards)(scope);
+      philosophyCards = await (dependencies.issuePhilosophyCards ?? issuePhilosophyObjectiveCards)(scope, project.review.sessionSize);
     } catch (error) {
       console.warn("Study Graph: Philosophy Objective issuance unavailable", {
         code: "philosophy_pilot_unavailable",
@@ -167,7 +167,7 @@ export async function loadGraphPractice(
   let westernArtCards: ReviewCard[] = [];
   if (westernArtPilotOn && graph.mode === "notion" && scope.sourceState === "ready") {
     try {
-      westernArtCards = await (dependencies.issueWesternArtCards ?? issueWesternArtObjectiveCards)(scope);
+      westernArtCards = await (dependencies.issueWesternArtCards ?? issueWesternArtObjectiveCards)(scope, project.review.sessionSize);
     } catch (error) {
       if (!(error instanceof ObjectiveRuntimeError && error.code === "objective_not_due")) {
         console.warn("Study Graph: Western Art Objective issuance unavailable", {
