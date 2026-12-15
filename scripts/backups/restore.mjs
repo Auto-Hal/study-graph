@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import pg from 'pg';
 import { backupTables } from './tables.mjs';
-import { captureSql, migrations, relation, summarizeCapture, validateBackup, root } from './core.mjs';
+import { captureForCurrentRestore, captureSql, migrations, relation, summarizeCapture, validateBackup, root } from './core.mjs';
 
 export function isolatedAdmin(raw = process.env.STUDY_GRAPH_TEST_DATABASE_URL, optIn = process.env.STUDY_GRAPH_ISOLATED_DB) {
   assert.equal(optIn, '1', 'Explicit isolated DB opt-in required');
@@ -52,21 +52,22 @@ export async function capture(client) {
 /** Internal primitive; CLI exposes only newly created, disposable localhost DBs. */
 export async function restore(client, backup) {
   validateBackup(backup);
+  const expected = captureForCurrentRestore(backup.capture);
   await client.query('begin');
   try {
     const current = (await client.query(captureSql())).rows[0].capture;
     assert.ok(Object.values(current.tables).every((rows) => rows.length === 0), 'Restore destination must be empty');
-    assert.deepEqual(current.layout, backup.capture.layout, 'Destination schema drift');
+    assert.deepEqual(current.layout, expected.layout, 'Destination schema drift');
     for (const table of backupTables) {
       const columns = table.columns.map(({ name }) => '"' + name + '"').join(',');
       await client.query(`insert into ${relation(table.name)} (${columns})
-        select ${columns} from jsonb_populate_recordset(null::${relation(table.name)}, $1::jsonb)`, [JSON.stringify(backup.capture.tables[table.name])]);
+        select ${columns} from jsonb_populate_recordset(null::${relation(table.name)}, $1::jsonb)`, [JSON.stringify(expected.tables[table.name])]);
     }
     // Sequence must continue beyond every restored history ID, including values >2^53.
     await client.query(`select setval(pg_get_serial_sequence('public.review_attempts','id'),
       coalesce((select max(id) from public.review_attempts),1), exists(select from public.review_attempts))`);
     const restored = (await client.query(captureSql())).rows[0].capture;
-    assert.deepEqual(summarizeCapture(restored), summarizeCapture(backup.capture), 'Restored rows/checksums differ');
+    assert.deepEqual(summarizeCapture(restored), summarizeCapture(expected), 'Restored rows/checksums differ');
     await client.query('commit');
     return restored;
   } catch (error) { await client.query('rollback'); throw error; }

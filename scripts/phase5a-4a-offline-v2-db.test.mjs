@@ -74,7 +74,7 @@ sql(`create database ${database};`, "postgres");
 try {
   sql(`do $$ begin if not exists(select from pg_roles where rolname='anon') then create role anon nologin; end if; if not exists(select from pg_roles where rolname='authenticated') then create role authenticated nologin; end if; if not exists(select from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if; end $$; create schema extensions;`);
   const files = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((x) => x.endsWith(".sql")).sort();
-  assert.equal(files.length, 24);
+  assert.equal(files.length, 25);
   for (const file of files) sql(readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), "utf8"));
   assert.equal(sql("show server_version;").split(".")[0], "17");
   console.log("PASS migration 1-24 on isolated PostgreSQL 17");

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isReviewPersistenceConfigured, recordReviewAttempt, type ReviewGrade } from "@/src/lib/supabase/review";
+import { isReviewPersistenceConfigured, LegacyReviewConflictError, recordReviewAttempt, type ReviewGrade } from "@/src/lib/supabase/review";
 import type { ReviewItemKind } from "@/src/lib/review/types";
 
 export const runtime = "nodejs";
@@ -24,6 +24,10 @@ export async function POST(request: Request) {
   if (!body || typeof body !== "object") return NextResponse.json({ error: "invalid_payload" }, { status: 400 });
 
   const value = body as Record<string, unknown>;
+  const attemptId = value.attemptId;
+  if (attemptId !== undefined && (typeof attemptId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId))) {
+    return NextResponse.json({ error: "invalid_attempt_id" }, { status: 400 });
+  }
   const itemId = typeof value.itemId === "string" ? value.itemId.trim() : "";
   const exerciseId = typeof value.exerciseId === "string" ? value.exerciseId.trim() : "";
   const itemKind = value.itemKind;
@@ -41,9 +45,12 @@ export async function POST(request: Request) {
   if (!isReviewPersistenceConfigured()) return NextResponse.json({ saved: false, persistence: "fallback", message: "Supabase review persistence is not configured yet." });
 
   try {
-    const result = await recordReviewAttempt({ itemId, itemKind, grade, exerciseId, answerType, answerText, isCorrect, responseMs, usedHint });
+    const result = await recordReviewAttempt({ attemptId, itemId, itemKind, grade, exerciseId, answerType, answerText, isCorrect, responseMs, usedHint });
     return NextResponse.json({ saved: true, persistence: "supabase", dueAt: result.due_at, intervalDays: result.interval_days, repetitions: result.repetitions });
   } catch (error) {
+    if (error instanceof LegacyReviewConflictError) {
+      return NextResponse.json({ error: "legacy_attempt_conflict" }, { status: 409 });
+    }
     console.error("Study Graph: review attempt save failed", error);
     return NextResponse.json({ error: "save_failed" }, { status: 500 });
   }

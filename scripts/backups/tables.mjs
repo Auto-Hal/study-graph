@@ -27,6 +27,13 @@ export const backupTables = [
     {"name":"response_ms","type":"int4"},
     {"name":"used_hint","type":"bool"},
   ] },
+  { name: "private.legacy_review_retry_receipts", keys: ["attempt_id"], columns: [
+    {"name":"attempt_id","type":"uuid"},
+    {"name":"request_hash","type":"text"},
+    {"name":"due_at","type":"timestamptz"},
+    {"name":"interval_days","type":"int4"},
+    {"name":"repetitions","type":"int4"},
+  ] },
   { name: "private.content_releases", keys: ["release_id"], columns: [
     {"name":"release_id","type":"text"},
     {"name":"manifest_schema_version","type":"int4"},

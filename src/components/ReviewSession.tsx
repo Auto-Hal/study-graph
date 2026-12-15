@@ -118,6 +118,9 @@ export default function ReviewSession({ cards, persistence: requestedPersistence
   const startedAt = useRef(Date.now());
   const pilotAttemptId = useRef<string | null>(null);
   const pilotSubmission = useRef<PilotSubmission | null>(null);
+  // An ambiguous network failure must retry the same immutable submission.
+  const legacySubmission = useRef<{ id: string; grade: Grade; body: string } | null>(null);
+  const legacySaveInFlight = useRef(false);
   const persistence: ReviewPersistenceMode = cards[index]?.persistenceKind === "versioned-pilot"
     ? "supabase"
     : requestedPersistence;
@@ -259,6 +262,7 @@ export default function ReviewSession({ cards, persistence: requestedPersistence
   }
 
   function advance(result: Result) {
+    legacySubmission.current = null;
     setDraftStatus("ready"); setDraftError(null); elapsedBeforeResume.current = 0;
     const nextResults = [...results, result];
     setResults(nextResults);
@@ -379,20 +383,37 @@ export default function ReviewSession({ cards, persistence: requestedPersistence
       return;
     }
     if (persistence === "fallback") { advance({ id: card.id, grade, saved: false, dueAt: null, correct: answerCorrect }); return; }
+    if (legacySaveInFlight.current) return;
+    if (legacySubmission.current && legacySubmission.current.grade !== grade) {
+      setSaveError("送信済みか確認するため、最初と同じ評価を押してください。");
+      return;
+    }
+    legacySaveInFlight.current = true;
     setSaving(true);
     try {
-      const response = await fetch("/api/review/attempt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId: card.id, itemKind: card.kind, grade, exerciseId: card.exerciseId, answerType: card.answer.type, answerText: answerValue, isCorrect: answerCorrect, responseMs, usedHint: false }) });
+      if (!legacySubmission.current) {
+        const id = crypto.randomUUID();
+        legacySubmission.current = { id, grade, body: JSON.stringify({
+          attemptId: id, itemId: card.id, itemKind: card.kind, grade, exerciseId: card.exerciseId,
+          answerType: card.answer.type, answerText: answerValue, isCorrect: answerCorrect, responseMs, usedHint: false,
+        }) };
+      }
+      const submission = legacySubmission.current;
+      const response = await fetch("/api/review/attempt", { method: "POST", headers: { "Content-Type": "application/json" }, body: submission.body });
       const payload = (await response.json()) as SaveResponse;
       if (!response.ok) throw new Error(payload.error || "save_failed");
-      advance({ id: card.id, grade, saved: payload.saved === true, dueAt: typeof payload.dueAt === "string" ? payload.dueAt : null, correct: answerCorrect });
+      advance({ id: card.id, grade: submission.grade, saved: payload.saved === true, dueAt: typeof payload.dueAt === "string" ? payload.dueAt : null, correct: answerCorrect });
     } catch (error) {
       console.error("Study Graph: review save failed", error);
-      setSaveError("回答を保存できませんでした。通信状態を確認して、もう一度押してください。");
-    } finally { setSaving(false); }
+      setSaveError("保存結果を確認できませんでした。通信が戻ったら、同じ評価をもう一度押してください。");
+    } finally {
+      legacySaveInFlight.current = false;
+      setSaving(false);
+    }
   }
 
   return <section className="review-stage"><div className="review-progress-row"><div><p className="eyebrow">{card.eyebrow}</p><span>{index + 1} / {cards.length}</span>{outboxCounts.pending > 0 && <small role="status">端末保存済み・未同期 {outboxCounts.pending}件</small>}{outboxCounts.authRequired > 0 && <small role="status">端末保存済み・再送待ち {outboxCounts.authRequired}件</small>}{outboxCounts.blocked > 0 && <small role="status">確認が必要 {outboxCounts.blocked}件</small>}</div><>{onExit ? <button type="button" className="review-exit" disabled={saving} onClick={onExit}>下書きを残して終了</button> : <Link href={session.projectHref}>終了</Link>}</></div><div className="progress-track" role="progressbar" aria-label="復習進捗" aria-valuemin={1} aria-valuemax={cards.length} aria-valuenow={index + 1}><span style={{ width: `${progress}%` }} /></div>{unitDraft && <div className="persistence-note" data-unit-draft-state={draftError ? "error" : draftStatus}>
     {draftError ? <><p className="save-error" role="alert">{draftError}</p><button type="button" className="secondary-action" disabled={saving} onClick={() => saveDraft(answerValue, revealed, revealed ? responseMs : elapsedTime())}>下書きを保存し直す</button></>
       : <p role="status">{draftStatus === "restored" ? "下書きを復元しました。" : draftStatus === "saved" ? "下書きをこのブラウザに保存しました。" : "入力した回答は下書きとしてこのブラウザに残ります。"} この問題の回答・自己評価は、評価を選ぶまで確定しません。</p>}
-  </div>}<article className={`study-card ${revealed ? "is-revealed" : ""}`}><div className="study-card-front"><span className="review-kind">{card.kindLabel}</span><p className="study-prompt">{card.prompt}</p>{card.asset && <ExerciseAsset asset={card.asset} />}<div className={card.frontStyle === "glyph" ? "study-glyph" : "study-mistake-title"}>{card.front}</div><p className="study-reason">{card.reason}</p></div>{!revealed ? <form className="answer-entry" onSubmit={submitAnswer}>{card.answer.type === "self-evaluation" ? <textarea autoFocus rows={4} maxLength={2000} value={answerValue} onChange={(event) => changeAnswer(event.target.value)} placeholder={card.answer.placeholder} aria-label="回答" /> : card.answer.type === "text" ? <input maxLength={2000} autoFocus value={answerValue} onChange={(event) => changeAnswer(event.target.value)} placeholder={card.answer.placeholder ?? "回答を入力"} aria-label="回答" /> : <div className="choice-list">{card.answer.options.map((option) => <label key={option.id} className={answerValue === option.id ? "selected" : ""}><input type="radio" name={`answer-${card.exerciseId}`} value={option.id} checked={answerValue === option.id} onChange={() => changeAnswer(option.id)} /><span>{option.label}</span></label>)}</div>}<button className="reveal-button" type="submit" disabled={!answerValue.trim()}>回答する</button></form> : <div className="answer-panel"><p className={`answer-verdict ${card.answer.type === "self-evaluation" ? "self-evaluation" : answerCorrect ? "correct" : "incorrect"}`}>{card.answer.type === "self-evaluation" ? "要点を確認して自己評価" : answerCorrect ? "正解" : "不正解"}</p><p className="your-answer">あなたの回答：{card.answer.type === "single-choice" ? card.answer.options.find((option) => option.id === answerValue)?.label ?? answerValue : answerValue}</p>{card.answer.type === "self-evaluation" && <ExplanationRubricPanel rubric={card.answer.rubric} />}<div className="answer-list">{card.answerRows.map((row) => <div key={`${card.exerciseId}-${row.label}`}><span>{row.label}</span><strong>{row.value || "未登録"}</strong></div>)}</div>{card.comparisonAssets && <GlyphComparison current={card.asset} references={card.comparisonAssets} />}{card.sourceUrl !== "#" && <a className="notion-source-link" href={card.sourceUrl} target="_blank" rel="noreferrer">Notionで元データを確認</a>}</div>}</article>{revealed && <div className="grade-area"><p>{card.answer.type === "self-evaluation" ? "要点と重大な誤解を確認して、自己評価を選んでください。" : <>結果を踏まえた推奨評価：<strong>{gradeOptions.find((option) => option.grade === recommended)?.label ?? "—"}</strong></>}</p>{persistence === "fallback" && <p className="persistence-note" role="status">fallbackモードのため、この回答は保存せずに進みます。</p>}{saveError && <p className="save-error" role="alert">{saveError}</p>}<div className="grade-buttons">{gradeOptions.map((option) => <button className={option.grade === recommended ? "recommended-grade" : ""} key={option.grade} type="button" disabled={saving} aria-busy={saving} onClick={() => void gradeCurrent(option.grade)}><strong>{saving ? "保存中…" : option.label}</strong><span>{card.answer.type === "self-evaluation" ? explanationGradeHints[option.grade] : option.hint}</span></button>)}</div></div>}</section>;
+  </div>}<article className={`study-card ${revealed ? "is-revealed" : ""}`}><div className="study-card-front"><span className="review-kind">{card.kindLabel}</span><p className="study-prompt">{card.prompt}</p>{card.asset && <ExerciseAsset asset={card.asset} />}<div className={card.frontStyle === "glyph" ? "study-glyph" : "study-mistake-title"}>{card.front}</div><p className="study-reason">{card.reason}</p></div>{!revealed ? <form className="answer-entry" onSubmit={submitAnswer}>{card.answer.type === "self-evaluation" ? <textarea autoFocus rows={4} maxLength={2000} value={answerValue} onChange={(event) => changeAnswer(event.target.value)} placeholder={card.answer.placeholder} aria-label="回答" /> : card.answer.type === "text" ? <input maxLength={2000} autoFocus value={answerValue} onChange={(event) => changeAnswer(event.target.value)} placeholder={card.answer.placeholder ?? "回答を入力"} aria-label="回答" /> : <div className="choice-list">{card.answer.options.map((option) => <label key={option.id} className={answerValue === option.id ? "selected" : ""}><input type="radio" name={`answer-${card.exerciseId}`} value={option.id} checked={answerValue === option.id} onChange={() => changeAnswer(option.id)} /><span>{option.label}</span></label>)}</div>}<button className="reveal-button" type="submit" disabled={!answerValue.trim()}>回答する</button></form> : <div className="answer-panel"><p className={`answer-verdict ${card.answer.type === "self-evaluation" ? "self-evaluation" : answerCorrect ? "correct" : "incorrect"}`}>{card.answer.type === "self-evaluation" ? "要点を確認して自己評価" : answerCorrect ? "正解" : "不正解"}</p><p className="your-answer">あなたの回答：{card.answer.type === "single-choice" ? card.answer.options.find((option) => option.id === answerValue)?.label ?? answerValue : answerValue}</p>{card.answer.type === "self-evaluation" && <ExplanationRubricPanel rubric={card.answer.rubric} />}<div className="answer-list">{card.answerRows.map((row) => <div key={`${card.exerciseId}-${row.label}`}><span>{row.label}</span><strong>{row.value || "未登録"}</strong></div>)}</div>{card.comparisonAssets && <GlyphComparison current={card.asset} references={card.comparisonAssets} />}{card.sourceUrl !== "#" && <a className="notion-source-link" href={card.sourceUrl} target="_blank" rel="noreferrer">Notionで元データを確認</a>}</div>}</article>{revealed && <div className="grade-area"><p>{card.answer.type === "self-evaluation" ? "要点と重大な誤解を確認して、自己評価を選んでください。" : <>結果を踏まえた推奨評価：<strong>{gradeOptions.find((option) => option.grade === recommended)?.label ?? "—"}</strong></>}</p>{persistence === "fallback" && <p className="persistence-note" role="status">fallbackモードのため、この回答は保存せずに進みます。</p>}{saveError && <p className="save-error" role="alert">{saveError}</p>}<div className="grade-buttons">{gradeOptions.map((option) => <button className={option.grade === recommended ? "recommended-grade" : ""} key={option.grade} type="button" disabled={saving || (legacySubmission.current !== null && legacySubmission.current.grade !== option.grade)} aria-busy={saving} onClick={() => void gradeCurrent(option.grade)}><strong>{saving ? "保存中…" : option.label}</strong><span>{card.answer.type === "self-evaluation" ? explanationGradeHints[option.grade] : option.hint}</span></button>)}</div></div>}</section>;
 }

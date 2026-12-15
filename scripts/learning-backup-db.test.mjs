@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { capture, restore, withDisposableDatabase } from './backups/restore.mjs';
-import { packCapture, summarizeCapture } from './backups/core.mjs';
+import { legacyRetryReceiptTable, packCapture, summarizeCapture } from './backups/core.mjs';
 import { kuzushijiPilotRevisionV2 as revision, kuzushijiPilotRevisionV2Payload as payload,
   kuzushijiPilotContentReleaseV2 as release } from '../src/lib/review/exercises/kuzushiji-revision.ts';
 import { canonicalizeExerciseRevision } from '../src/lib/review/exercises/revision.ts';
@@ -45,13 +45,14 @@ await withDisposableDatabase(async (source) => {
   const prefetchSql=`select * from public.study_graph_prefetch_kuzushiji_objective_instance_v2($1,$2,'kuzushiji',$3,$4,$4,$5,$6,$7,1,$8::jsonb,$9,$10::jsonb,$11,$12,1)`;
   const prefetchArgs=[request,other,device,true,release.manifestHash,rev,snapshot,presentation,hash,scope,subject,exercise];
   const envelope=(await source.query(prefetchSql,prefetchArgs)).rows[0];
+  await source.query("insert into private.legacy_review_retry_receipts values ($1, repeat('b',64), '2026-10-08T03:00:00Z', 2, 1)", [randomUUID()]);
   const raw=await capture(source), backup=packCapture(raw);
   assert.ok(!JSON.stringify(raw).includes('CREDENTIAL_SENTINEL'));
   assert.ok(!JSON.stringify(raw).includes('ERROR_DETAIL_SENTINEL'));
   assert.ok(Object.values(raw.tables).every((rows)=>rows.length>0),'Every dependency must be exercised');
   assert.equal(raw.tables['public.review_attempts'][0].id,'9007199254740993');
   assert.equal((await source.query('select active_run_id from private.project_snapshot_sync_state')).rows[0].active_run_id,activeRun);
-  console.log('PASS read-only capture of all 16 nonempty tables; credential and active lease excluded; bigint and answer text preserved');
+  console.log('PASS read-only capture of all nonempty tables; credential and active lease excluded; bigint and answer text preserved');
 
   await withDisposableDatabase(async (target) => {
     const restored=await restore(target,backup);
@@ -70,6 +71,19 @@ await withDisposableDatabase(async (source) => {
     await assert.rejects(()=>restore(target,backup),/destination must be empty/);
     assert.deepEqual(summarizeCapture(await capture(target)),before);
     console.log('PASS restore with FK/immutable guards active, stored receipt and due schedule, exact attempt/offline retry, next identity and nonempty refusal');
+  });
+  // Pre-migration captures have all historical rows and no retry ledger. They
+  // still inspect and restore without treating this new table as data loss.
+  await withDisposableDatabase(async (target) => {
+    const format1 = structuredClone(raw);
+    format1.version = 1;
+    delete format1.tables[legacyRetryReceiptTable];
+    delete format1.layout[legacyRetryReceiptTable];
+    const restored = await restore(target, packCapture(format1));
+    assert.deepEqual(restored.tables[legacyRetryReceiptTable], []);
+    const { [legacyRetryReceiptTable]: _new, ...restoredHistory } = restored.tables;
+    assert.deepEqual(restoredHistory, format1.tables);
+    console.log('PASS historical format-1 backup: all captured rows restored, only additive receipt table starts empty');
   });
   await withDisposableDatabase(async (target) => {
     const broken=structuredClone(raw);broken.tables['private.content_release_entries']=[];

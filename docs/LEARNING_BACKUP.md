@@ -4,7 +4,7 @@
 
 ## 対象と保存場所
 
-`scripts/backup-learning.mjs` は固定の16テーブルを1つのSELECTで取得し、件数・内容checksum・23個のmigrationのファイルhash・取得時刻・作業元commitを記録する。回答の日本語・改行・引用符、履歴ID、問題の保存版、採点結果、Objective予定、発行済み問題、オフライン発行要求、教材snapshotの参照関係を保持する。bigintは文字列で保存し、JavaScriptの整数精度でIDやrevisionを変えない。
+`scripts/backup-learning.mjs` は固定の学習データテーブルを1つのSELECTで取得し、件数・内容checksum・適用する各migrationのファイルhash・取得時刻・作業元commitを記録する。回答の日本語・改行・引用符、履歴ID、問題の保存版、採点結果、Objective予定、発行済み問題、オフライン発行要求、教材snapshotの参照関係を保持する。bigintは文字列で保存し、JavaScriptの整数精度でIDやrevisionを変えない。
 
 - `.tools/learning-backups/*.learning-backup.json` に保存。GitとVercelへのソース公開の対象外。
 - `private.study_graph_config`、Auth、資格情報、`.env`、DB接続URLは含めない。
@@ -27,7 +27,7 @@
 
 ## 取得方法B: DBへの直接接続がある場合
 
-`STUDY_GRAPH_BACKUP_DATABASE_URL` をプロセス環境に設定し、`npm run backup:learning` を実行する。接続先で必要な16テーブルを読めるDBユーザーを使う。Supabaseのservice-role API keyはDB接続URLの代わりにはならない。接続URLをコマンド引数やGitに入れない。
+`STUDY_GRAPH_BACKUP_DATABASE_URL` をプロセス環境に設定し、`npm run backup:learning` を実行する。接続先で対象の全テーブルを読めるDBユーザーを使う。Supabaseのservice-role API keyはDB接続URLの代わりにはならない。接続URLをコマンド引数やGitに入れない。
 
 このツールはアプリの `.env.local` を自動で読まず、`repeatable read read only` transactionの中でSELECTだけを実行する。接続エラー時も接続URL・回答・SQLの行内容を表示しない。直接接続での本番取得は本ホストでは未検証。方法Aによる取得・復元は検証済み。
 
@@ -43,7 +43,7 @@ pwsh -NoProfile -File scripts/test-db-local.ps1 -Suite backup -BackupFile .tools
 2. バックアップのchecksum、table/column、取得時のmigration hashを検証する。不一致ならデータを挿入しない。
 3. 新しく作るランダム名の空DBに全migrationを適用する。利用者が指定した既存DBへは復元しない。
 4. 外部キーの依存順に、1つのtransactionで全データを挿入する。immutable trigger、外部キー、check、RLSを無効化しない。どこかで失敗したら挿入全体をrollbackする。
-5. 全16テーブルの件数・内容hash、service-roleの予定読取RPCと保存した次回日時を照合する。履歴の採番は復元済み最大IDの次から続く。
+5. 全対象テーブルの件数・内容hash、service-roleの予定読取RPCと保存した次回日時を照合する。履歴の採番は復元済み最大IDの次から続く。
 6. `.tools/learning-backups/<backup-sha256>.restore-report.json` に検証結果を保存し、復元用DBを削除、DBサーバーを停止する。成功した使い捨てクラスタは削除する。元のファイルと本番DBは保持する。
 
 既存のローカル開発サーバーや本番DBを復元先に指定できない。Linux/CIでは、使い捨てPostgreSQLの管理DB `/postgres` に限り `STUDY_GRAPH_ISOLATED_DB=1`、`STUDY_GRAPH_TEST_DATABASE_URL`、`STUDY_GRAPH_BACKUP_FILE` を設定し、`npm run test:backup` で同じ検証を実行できる。
@@ -58,8 +58,15 @@ pwsh -NoProfile -File scripts/test-db-local.ps1 -Suite backup -BackupFile .tools
 
 2026-10-07 11:58:50 UTCの本番出力を隔離PostgreSQL 17.11に復元。Objective予定11件、保存済み回答12件、発行済み問題13件、旧方式の履歴33件・状態28件、snapshot22件、オフライン要求3件を含む全16テーブルで件数・hashが一致。復元DBのservice-role読取RPCから予定11件を確認した。本番への回答送信やDB変更は行っていない。
 
-自動テストは資格情報の混入・schema drift・ファイル改変・リモート復元先の拒否を確認する。実DBの固定教材でも16テーブルすべてにデータを作り、復元後に同じReceipt、予定、回答再送、オフライン要求再送が復元前と一致すること、履歴IDが2^53を超えても保たれること、依存行の欠損が全体rollbackになることを確認する。CIに個人のバックアップは渡さない。
+自動テストは資格情報の混入・schema drift・ファイル改変・リモート復元先の拒否を確認する。実DBの固定教材でも対象テーブルにデータを作り、復元後に同じReceipt、予定、回答再送、オフライン要求再送が復元前と一致すること、履歴IDが2^53を超えても保たれること、依存行の欠損が全体rollbackになることを確認する。CIに個人のバックアップは渡さない。
 
 Supabase全体のバックアップや `pg_dump` は拡張時の選択肢として残す。[Supabase公式](https://supabase.com/docs/guides/platform/backups)、[PostgreSQL公式](https://www.postgresql.org/docs/17/backup-dump.html)も参照。今回、有料機能や追加サービスは導入していない。
 
-3科目の単元練習も既存の問題archive・instance・attempt・Receiptに保存されるため、サーバー保存済みの回答は16テーブルの対象に含まれる。単元の問題の組と再開位置はブラウザのIndexedDBにあるため、このバックアップから端末の「途中から再開」を復元することはできない。通信断で未同期の回答を含め、端末内の保存領域を消さない。
+3科目の単元練習も既存の問題archive・instance・attempt・Receiptに保存されるため、サーバー保存済みの回答はバックアップの対象に含まれる。単元の問題の組と再開位置はブラウザのIndexedDBにあるため、このバックアップから端末の「途中から再開」を復元することはできない。通信断で未同期の回答を含め、端末内の保存領域を消さない。
+
+
+## 旧形式の回答を再送するとき
+
+形式2は同一回答の再送用レシート（送信ID、内容のhash、保存結果）も保存します。生の回答は従来の履歴にのみ保存します。形式1も引き続き検証・隔離復元できます。旧形式に備わるmigrationのhash一致を必須とし、既存の記録をすべて保持して、新設の再送用テーブルだけを空にします。
+
+公開は先に追加のmigrationを適用し、その後に同じ送信IDを使うアプリを公開します。本番ではダミーの回答を送らず、公開状態と読み取りを確認します。アプリを戻す場合は旧RPCが残っているためアプリだけを戻せます。適用済みのテーブル・migration・レシートは削除しません。旧画面からの送信は従来どおりで、再送保護の対象は新アプリで同じ送信IDを送れるときです。現行の旧形式回答は同一画面での再送が対象で、ページを閉じた後の未送信復元までは扱いません。

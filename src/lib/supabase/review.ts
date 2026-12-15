@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ReviewItemKind } from "@/src/lib/review/types";
+import { getObjectiveRuntimeConfig } from "./objective-runtime";
 
 export type ReviewGrade = "again" | "hard" | "good" | "easy";
 
@@ -102,7 +103,10 @@ export async function getDueReviewItems<T extends { id: string }>(items: T[]) {
   };
 }
 
+export class LegacyReviewConflictError extends Error {}
+
 export async function recordReviewAttempt(input: {
+  attemptId?: string;
   itemId: string;
   itemKind: ReviewItemKind;
   grade: ReviewGrade;
@@ -113,7 +117,7 @@ export async function recordReviewAttempt(input: {
   responseMs: number;
   usedHint: boolean;
 }) {
-  const rows = await callRpc<RecordReviewResult[]>("study_graph_record_review", {
+  const fields = {
     p_item_id: input.itemId,
     p_item_kind: input.itemKind,
     p_grade: input.grade,
@@ -123,7 +127,26 @@ export async function recordReviewAttempt(input: {
     p_is_correct: input.isCorrect,
     p_response_ms: input.responseMs,
     p_used_hint: input.usedHint,
-  });
+  };
+  let rows: RecordReviewResult[];
+  if (input.attemptId === undefined) {
+    // Older clients do not know an attempt identity. Keep their existing path.
+    rows = await callRpc<RecordReviewResult[]>("study_graph_record_review", fields);
+  } else {
+    const legacy = config();
+    if (!legacy) throw new Error("Legacy review persistence unavailable");
+    const runtime = getObjectiveRuntimeConfig();
+    const response = await fetch(`${runtime.url}/rest/v1/rpc/study_graph_record_legacy_review_once`, {
+      method: "POST",
+      headers: { apikey: runtime.serviceRoleKey, Authorization: `Bearer ${runtime.serviceRoleKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_token: legacy.token, p_attempt_id: input.attemptId, ...fields }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (response.status === 409) throw new LegacyReviewConflictError("legacy_attempt_conflict");
+    if (!response.ok) throw new Error(`Legacy review write failed (${response.status})`);
+    rows = await response.json() as RecordReviewResult[];
+  }
   const result = rows[0];
   if (!result) throw new Error("Supabase did not return the updated review state");
   return result;
