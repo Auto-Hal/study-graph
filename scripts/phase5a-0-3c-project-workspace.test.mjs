@@ -52,7 +52,7 @@ test("generic workspace routes use the shared learner shell", () => {
 test("lectures and knowledge sections are first-class workspace links", () => {
   assert.match(projectHome, /section\.slug/);
   assert.match(projectHome, /section\.label/);
-  assert.match(projectHome, /講義を開く/);
+  assert.match(projectHome, /講義一覧を見る/);
   assert.match(projectHome, /知識のつながり/);
   assert.match(sectionPage, /encodeURIComponent\(node\.id\)/);
   assert.match(detailPage, /getWorkspaceSectionForKind/);
