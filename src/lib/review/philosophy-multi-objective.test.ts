@@ -1,3 +1,4 @@
+import { philosophySophistObjectives } from "./exercises/philosophy-sophists.ts";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { GraphData } from "../graph/types.ts";
@@ -115,7 +116,7 @@ test("each registered subject is eligible only through the completed lecture", (
   assert.equal(partial.decisions[philosophyObjectiveScopeSubjectIds[1]]?.status, "eligible");
 });
 
-for (const subjectIds of [originalSubjectIds, philosophyPythagoreanObjectives.map((entry) => entry.scopeSubjectId)]) {
+for (const subjectIds of [originalSubjectIds, philosophyPythagoreanObjectives.map((entry) => entry.scopeSubjectId), philosophySophistObjectives.map((entry) => entry.scopeSubjectId)]) {
 test(`${subjectIds.length} independent scheduled issuances are ordered and use their own authority`, async () => {
   const calls = setup((name, body) => {
     if (name === "study_graph_register_objective_archive") {
@@ -315,10 +316,12 @@ test("each registered Objective grades its persisted revision with its own fresh
 });
 
 test("lecture 4 adds exactly eight distinct, text-only objectives with trusted source and grading", () => {
-  assert.deepEqual(philosophyObjectiveRegistry.slice(3), philosophyPythagoreanObjectives);
+  assert.deepEqual(philosophyObjectiveRegistry.slice(3, 11), philosophyPythagoreanObjectives);
   assert.equal(philosophyPythagoreanObjectives.length, 8);
-  assert.equal(new Set(philosophyObjectiveRegistry.map((entry) => entry.exerciseId)).size, 11);
-  assert.equal(new Set(philosophyObjectiveScopeSubjectIds).size, 11);
+  assert.deepEqual(philosophyObjectiveRegistry.slice(11), philosophySophistObjectives);
+  assert.equal(philosophySophistObjectives.length, 8);
+  assert.equal(new Set(philosophyObjectiveRegistry.map((entry) => entry.exerciseId)).size, 19);
+  assert.equal(new Set(philosophyObjectiveScopeSubjectIds).size, 19);
   const nodes = graph(philosophyObjectiveScopeSubjectIds);
   const incomplete = buildGraphScopeSnapshot("philosophy", { ...nodes, scope: { sourceState: "ready", anchors:
     nodes.scope!.anchors.map((anchor) => anchor.id === PHILOSOPHY_PYTHAGOREAN_LECTURE_ID ? { ...anchor, completion: "incomplete" } : anchor) } });
