@@ -1,3 +1,4 @@
+import { philosophySophistObjectives } from "./exercises/philosophy-sophists.ts";
 import {
   PHILOSOPHY_ARCHE_EXERCISE_ID, PHILOSOPHY_ARCHE_SRS_EPOCH,
   PHILOSOPHY_ARCHE_TERM_ID, PHILOSOPHY_ARCHE_TERM_URL,
@@ -50,6 +51,7 @@ export const philosophyObjectiveRegistry: readonly PhilosophyObjectiveEntry[] = 
     objectiveBinding: philosophyAnaximenes.objectiveBinding,
   },
   ...philosophyPythagoreanObjectives,
+  ...philosophySophistObjectives,
 ]);
 
 export function getPhilosophyObjectiveByExerciseId(exerciseId: string): PhilosophyObjectiveEntry | null {
