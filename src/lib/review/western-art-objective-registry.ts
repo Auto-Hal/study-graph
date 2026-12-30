@@ -1,4 +1,5 @@
 import { westernArtLecture4Objectives } from "./exercises/western-art-lecture4.ts";
+import { westernArtLecture5Objectives } from "./exercises/western-art-lecture5.ts";
 import {
   WESTERN_ART_CROMLECH_EXERCISE_ID,
   WESTERN_ART_CROMLECH_SCOPE_SUBJECT_ID,
@@ -97,6 +98,7 @@ export const westernArtObjectiveRegistry: readonly WesternArtObjectiveEntry[] = 
     objectiveBinding: westernArtTrilithon.objectiveBinding,
   },
   ...westernArtLecture4Objectives,
+  ...westernArtLecture5Objectives,
 ]);
 
 export const westernArtObjectiveScopeSubjectIds = Object.freeze(
