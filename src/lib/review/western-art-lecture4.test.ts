@@ -8,7 +8,7 @@ import type { GraphData } from "../graph/types.ts";
 
 test("Lecture 4 adds eight distinct linked short-answer Objectives without modifying the original seven", () => {
   assert.equal(westernArtLecture4Objectives.length, 8);
-  assert.deepEqual(westernArtObjectiveRegistry.slice(7), westernArtLecture4Objectives);
+  assert.deepEqual(westernArtObjectiveRegistry.slice(7, 15), westernArtLecture4Objectives);
   assert.equal(new Set(westernArtObjectiveRegistry.map(e => e.exerciseId)).size, westernArtObjectiveRegistry.length);
   assert.equal(new Set(westernArtObjectiveRegistry.map(e => e.scopeSubjectId)).size, westernArtObjectiveRegistry.length);
   for (const entry of westernArtLecture4Objectives) {
